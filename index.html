@@ -1,12 +1,13 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.13-exp-result-modal
+  Version: v0.9.14-explosion-fx
   Updated: 2026-12-28
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦/小拠点HPバー・役割バッジ・MS顔切り抜き）
     - 防衛の反対レーン反転フリック、索敵・ターゲット固定（射程準拠＋被弾アグロ維持）
     - 制圧の拠点有利1.5倍、破壊済み拠点すり抜け、拠点・母艦のマルチターゲット低頻度弱攻撃
+    - 戦艦・拠点・MS 破壊時の爆発エフェクト（拡張リング・火花パーティクル・画面シェイク）
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
     - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv表示、現在スロットへの反映対応）
     - プレイヤー／MS／PL 個別Lv・EXP成長とステータス強化（4要素スタックバー・明度差で内訳可視化）
@@ -17,7 +18,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.13)</title>
+<title>星界戦線 5対5 (v0.9.14)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -272,7 +273,7 @@ summary{font-weight:700;cursor:pointer}
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.13-exp-result-modal';
+const APP_VERSION = 'v0.9.14-explosion-fx';
 const APP_UPDATED = '2026-12-28';
 
 window.addEventListener('error',e=>{
@@ -875,10 +876,25 @@ $('deck').addEventListener('change',e=>{
   editor();
 });
 
-let U,P,bases,baseCool,time,gauge,sel,over=true,fx,last,think,held=false,recorded=false;
+let U,P,bases,baseCool,time,gauge,sel,over=true,fx,explosions,shakeTime,shakeMag,last,think,held=false,recorded=false,shipDestroyed=[false,false];
 const BASE_RANGE=110,BASE_INTERVAL=2.6,POST_DMG=14,MOTHERSHIP_DMG=22;
 addEventListener('pointerdown',e=>{if(e.target===cv||e.target.closest('.card'))held=true},true);
 for(const n of['pointerup','pointercancel','blur'])addEventListener(n,()=>held=false,true);
+
+function spawnExplosion(x,y,scale=1,team=0){
+  const sparks=[];
+  const count=Math.round(10*scale);
+  for(let i=0;i<count;i++){
+    const ang=(Math.PI*2*i)/count+(Math.random()-.5)*.45;
+    const spd=(42+Math.random()*68)*scale;
+    sparks.push({x,y,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,r:1.6+Math.random()*2.2*scale,l:.32+Math.random()*.28});
+  }
+  explosions.push({x,y,r:6*scale,maxR:34*scale,l:.45*Math.sqrt(scale),maxL:.45*Math.sqrt(scale),team,sparks});
+}
+function triggerShake(mag,dur){
+  shakeMag=Math.max(shakeMag||0,mag);
+  shakeTime=Math.max(shakeTime||0,dur);
+}
 
 const cardAnimTimers=new WeakMap();
 function triggerCardMotion(btn,mode){
@@ -900,9 +916,9 @@ function unit(t,team,i){
 }
 function start(){
   setup();cost=[10,10];U=[];
-  P=[0,1].flatMap(team=>[65,295].map(x=>({x,y:team?135:385,team,hp:300,cool:0})));
+  P=[0,1].flatMap(team=>[65,295].map(x=>({x,y:team?135:385,team,hp:300,cool:0,broken:false})));
   for(let i=0;i<5;i++)U.push(unit(i,0,i),unit(i+5,1,i));
-  bases=[1000,1000];baseCool=[0,0];time=100;held=false;gauge=[0,0];sel=-1;fx=[];think=0;over=false;recorded=false;
+  bases=[1000,1000];baseCool=[0,0];shipDestroyed=[false,false];time=100;held=false;gauge=[0,0];sel=-1;fx=[];explosions=[];shakeTime=0;shakeMag=0;think=0;over=false;recorded=false;
   $('exp-modal').classList.remove('open');
   $('ov').style.display='none';last=performance.now();cards();requestAnimationFrame(loop);
 }
@@ -982,11 +998,30 @@ function hurt(v,d,attacker){
   v.hp-=d*(.7+Math.random()*.6);
   if(v.hp<=0){
     v.down=16;v.lock=null;v.aggro=false;v.moveLane=false;
+    spawnExplosion(v.x,v.y,1,v.team);
     return;
   }
   if(attacker&&attacker.team!==v.team&&!attacker.down&&R[v.t]!=='制圧'&&!v.moveLane){
     v.lock=attacker;
     v.aggro=true;
+  }
+}
+function checkPostBreak(b){
+  if(b.hp<=0&&!b.broken){
+    b.broken=true;
+    bases[b.team]-=150;
+    spawnExplosion(b.x,b.y,1.65,b.team);
+    triggerShake(5,.32);
+  }
+}
+function checkShipBreaks(){
+  for(const t of[0,1]){
+    if(bases[t]<=0&&!shipDestroyed[t]){
+      shipDestroyed[t]=true;
+      const sy=t?20:500;
+      for(const sx of[115,180,245]) spawnExplosion(sx,sy+(Math.random()-.5)*18,2.2,t);
+      triggerShake(9,.65);
+    }
   }
 }
 
@@ -1005,8 +1040,9 @@ function special(team,u){
   const{f,p,m,by}=targets(u),pow=TYPES[u.t][7],line=(x,y)=>fx.push({a:u,x,y,l:.5,w:6,team});
   gauge[team]-=2;
   f.forEach(v=>{hurt(v,pow*adv(u,v),u);line(v.x,v.y)});
-  p.forEach(b=>{b.hp-=pow*guard(b.team,d=>dist(d,b)<90)*siegeAdv(u);if(b.hp<=0)bases[b.team]-=150;line(b.x,b.y)});
+  p.forEach(b=>{b.hp-=pow*guard(b.team,d=>dist(d,b)<90)*siegeAdv(u);checkPostBreak(b);line(b.x,b.y)});
   if(m){bases[1-team]-=pow*guard(1-team,d=>Math.abs(d.y-by)<90)*siegeAdv(u);line(u.x,by)}
+  checkShipBreaks();
 }
 $('sp').onclick=()=>special(0,mine(sel));
 
@@ -1156,11 +1192,12 @@ function step(dt){
       u.cool=Math.max(.6,Math.min(1.5,40/T[5]));
     }else if(s){
       s.hp-=(dist(u,s)<=44?T[6]:T[3])*guard(s.team,d=>dist(d,s)<90)*siegeAdv(u);
-      if(s.hp<=0)bases[s.team]-=150;
+      checkPostBreak(s);
       fx.push({a:u,x:s.x,y:s.y,l:.15,w:2,team:u.team});
       u.cool=Math.max(.6,Math.min(1.5,40/T[5]));
     }else if(Math.abs(u.y-by)<=r){
       bases[1-u.team]-=(Math.abs(u.y-by)<=44?T[6]:T[3])*guard(1-u.team,d=>Math.abs(d.y-by)<90)*siegeAdv(u);
+      checkShipBreaks();
       fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});
       u.cool=Math.max(.6,Math.min(1.5,40/T[5]));
     }
@@ -1201,6 +1238,20 @@ function step(dt){
   }
 
   fx=fx.filter(f=>(f.l-=dt)>0);
+  for(const ex of explosions){
+    ex.l-=dt;
+    const prog=1-Math.max(0,ex.l)/ex.maxL;
+    ex.r=6+(ex.maxR-6)*(1-Math.pow(1-prog,2.2));
+    for(const sp of ex.sparks){
+      sp.l-=dt;
+      sp.x+=sp.vx*dt;
+      sp.y+=sp.vy*dt;
+      sp.vx*=Math.pow(.25,dt);
+      sp.vy*=Math.pow(.25,dt);
+    }
+  }
+  explosions=explosions.filter(ex=>ex.l>0);
+  if(shakeTime>0)shakeTime=Math.max(0,shakeTime-dt);
   if(time<=0||bases[0]<=0||bases[1]<=0)end();
 }
 
@@ -1219,6 +1270,11 @@ function end(){
 const teamCol=t=>t?'#ff6b5e':'#55b4ff';
 const roleBg={'制圧':'#2563eb','殲滅':'#dc2626','防衛':'#16a34a'};
 function draw(){
+  g.save();
+  if(shakeTime>0){
+    const mag=shakeMag*(shakeTime/.4);
+    g.translate((Math.random()-.5)*mag*2,(Math.random()-.5)*mag*2);
+  }
   g.fillStyle='#071022';g.fillRect(0,0,360,520);
   g.fillStyle='#8fa3c8';for(let i=0;i<60;i++)g.fillRect(i*137%360,i*89%520,1.5,1.5);
   for(const t of[0,1]){
@@ -1240,6 +1296,23 @@ function draw(){
   }
   g.fillStyle='#8fa3c8';g.fillRect(177,100,6,320);
   for(const f of fx){g.strokeStyle=f.w>2?'#ffd166':teamCol(f.team);g.lineWidth=f.w;g.beginPath();g.moveTo(f.a.x,f.a.y);g.lineTo(f.x,f.y);g.stroke()}
+  for(const ex of explosions){
+    const alpha=Math.max(0,ex.l/ex.maxL);
+    g.save();
+    g.globalAlpha=alpha;
+    g.fillStyle='#fff3b0';
+    g.beginPath();g.arc(ex.x,ex.y,ex.r*.42,0,Math.PI*2);g.fill();
+    g.strokeStyle=ex.team?'#ff9f1c':'#72efdd';
+    g.lineWidth=Math.max(1.5,4*alpha);
+    g.beginPath();g.arc(ex.x,ex.y,ex.r,0,Math.PI*2);g.stroke();
+    for(const sp of ex.sparks){
+      if(sp.l<=0)continue;
+      g.globalAlpha=Math.max(0,sp.l/.55);
+      g.fillStyle='#ffd166';
+      g.beginPath();g.arc(sp.x,sp.y,sp.r,0,Math.PI*2);g.fill();
+    }
+    g.restore();
+  }
   g.textAlign='center';
   for(const u of U){
     if(u.down)continue;
@@ -1283,6 +1356,7 @@ function draw(){
     g.fillStyle='#7ee08a';
     g.fillRect(u.x-13,u.y-r-7,26*Math.max(0,u.hp)/T[2],4);
   }
+  g.restore();
 }
 
 function loop(now){
