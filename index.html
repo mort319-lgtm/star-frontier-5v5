@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.28-lucky-10x
+  Version: v0.9.29-max100-rematch
   Updated: 2026-12-28
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦グラフィック＆防衛ガード枠・小拠点HPバー・役割バッジ・MS顔切り抜き）
@@ -13,17 +13,17 @@
     - コスト＆必殺ゲージを小数点以下まで滑らかに増加表示、上部HUD・余白の詰め調整
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
     - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv・獲得ゴールド/シルバー・10倍ラッキー表示、現在スロットへの反映対応）
-    - PL個別Lv・EXP成長、MSはLv1〜10強化（必要素材＝次Lv：1〜10個）＆段階確率ガチャ（50%/25%/12.5%...1%）＋一覧画像対応
+    - PL個別Lv・EXP成長（MAX 100）、MSは強化Lv1〜100（必要素材＝次Lv）＆段階確率ガチャ（50%/25%/12.5%...1%）＋一覧画像対応
     - 対戦後報酬の10%確率10倍ラッキー要素
     - 編成ステータスバー5色スタック（MS基礎・PL基礎・MS強化・PL Lv・プレイヤーLv補正）
-    - 試合終了後の経験値＆ゴールド/シルバー獲得リザルト画面（スクロール不要のコンパクト2列表示）
+    - 試合終了後の経験値＆ゴールド/シルバー獲得リザルト画面（「連続して戦う」／「編成へ進む」対応）
     - 防衛レーン移動・必殺技入力時のカードフリックモーション
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.28)</title>
+<title>星界戦線 5対5 (v0.9.29)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -254,8 +254,9 @@ button.big{
 .lv-up-badge{display:inline-block;background:var(--hot);color:#fff;font-size:9px;font-weight:800;padding:0 4px;border-radius:999px;margin-left:3px}
 .exp-meter{height:4px;background:rgba(128,128,128,.22);border-radius:3px;overflow:hidden;margin-top:2px}
 .exp-meter i{display:block;height:100%;background:var(--me)}
-.exp-foot{margin-top:2px}
+.exp-foot{margin-top:2px;display:grid;grid-template-columns:1.25fr 1fr;gap:6px}
 .exp-foot button{width:100%;padding:7px;margin:0;font-size:13px}
+#rematch-exp{background:var(--hot);color:#fff;border-color:var(--hot)}
 .hist-summary{background:var(--panel);border-radius:8px;padding:8px;font-size:12px;margin-bottom:10px;font-weight:700}
 .match-card{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:8px;font-size:12px}
 .match-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}
@@ -329,7 +330,7 @@ button.big{
 
   <details>
     <summary>遊び方</summary>
-    <p id="msg">下のカードをタップし、光っている範囲をタップすると、コストを使って出撃します。敵の小拠点を壊すと、その周りからも出撃できます。<br>共有の必殺ゲージが2以上あるとき、出撃中の機体のカードを長押しして下にドラッグすると必殺技を使います。防衛機体は長押しして左右どちらかにフリックするとコスト3で反対レーンへ移動します。<br>PLは対戦ごとに経験値で育成、MSはゴールドでガチャを引き、シルバーと素材（Lv1→1材, Lv10→10材）で強化します。10%の確率で報酬10倍ラッキー！</p>
+    <p id="msg">下のカードをタップし、光っている範囲をタップすると、コストを使って出撃します。敵の小拠点を壊すと、その周りからも出撃できます。<br>共有の必殺ゲージが2以上あるとき、出撃中の機体のカードを長押しして下にドラッグすると必殺技を使います。防衛機体は長押しして左右どちらかにフリックするとコスト3で反対レーンへ移動します。<br>PLは対戦ごとに経験値で育成（MAX 100）、MSはゴールドでガチャを引き、シルバーと素材（Lv1→1材, Lv100→100材）で強化します。10%の確率で報酬10倍ラッキー！</p>
   </details>
 
   <div class="meta-row">
@@ -357,7 +358,10 @@ button.big{
     <div class="exp-head"><h2 id="exp-title">経験値＆報酬リザルト</h2></div>
     <div class="exp-banner" id="exp-banner"></div>
     <div id="exp-body"></div>
-    <div class="exp-foot"><button type="button" class="big" id="close-exp">編成へ進む</button></div>
+    <div class="exp-foot">
+      <button type="button" class="big" id="rematch-exp">連続して戦う</button>
+      <button type="button" class="big" id="close-exp">編成へ進む</button>
+    </div>
   </div>
 </div>
 
@@ -390,7 +394,7 @@ button.big{
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.28-lucky-10x';
+const APP_VERSION = 'v0.9.29-max100-rematch';
 const APP_UPDATED = '2026-12-28';
 
 window.addEventListener('error',e=>{
@@ -448,8 +452,8 @@ function getUnitHead(msIndex){
 }
 for(let i=0;i<MS.length;i++) getUnitHead(i);
 
-// PLレベル＆EXP計算（MS強化はLv1〜10：必要素材＝次Lvで1〜10個）
-const MAX_LV=20, MAX_TUNE=10, LUCKY_RATE=0.10, LUCKY_MULT=10;
+// PLレベル＆EXP計算（MAX 100）、MS強化（MAX 100：必要素材＝次Lvで1〜100個）
+const MAX_LV=100, MAX_TUNE=100, LUCKY_RATE=0.10, LUCKY_MULT=10;
 const tuneMatCost=tune=>tune+1;
 const tuneSilverCost=tune=>60+tune*35;
 const reqExpForLevel=lv=>100+(lv-1)*45;
@@ -700,7 +704,7 @@ function editor(){
       '<div class="abox">'+artLabel(0,d[0])+artImg(0,d[0])+'</div>'+
       '<div class="abox">'+artLabel(1,d[1])+artImg(1,d[1])+'</div>'+
       '</div><div class="sel2">'+
-      '<div class="lv-tag"><span>MS Lv.'+mb.tune+'/'+MAX_TUNE+' (素材'+mb.mat+') ／ PL Lv.'+pb.lv+'</span></div>'+
+      '<div class="lv-tag"><span>MS Lv.'+mb.tune+'/'+MAX_TUNE+' (素材'+mb.mat+') ／ PL Lv.'+pb.lv+'/'+MAX_LV+'</span></div>'+
       '<select data-k="'+pick+'" data-j="0" aria-label="MS'+(pick+1)+'">'+msOpts(d[0])+'</select>'+
       '<select data-k="'+pick+'" data-j="1" aria-label="PL'+(pick+1)+'">'+plOpts(d[1])+'</select>'+
       '</div></div>'+
@@ -793,7 +797,7 @@ function renderGacha(){
     const own=owned.has(i),info=acc.msMat[i]||{mat:0,tune:0};
     const mCost=tuneMatCost(info.tune),sCost=tuneSilverCost(info.tune);
     const canTune=own&&info.tune<MAX_TUNE&&info.mat>=mCost&&acc.silver>=sCost;
-    const btnLabel=info.tune>=MAX_TUNE?'MAX Lv.10':`強化(${mCost}材/${sCost}S)`;
+    const btnLabel=info.tune>=MAX_TUNE?'MAX Lv.100':`強化(${mCost}材/${sCost}S)`;
     return`<div class="ms-inv-card ${own?'':'locked'}">
       <div class="ms-inv-thumb">${escapeHtml(m[0])}${artImg(0,i)}</div>
       <b>${escapeHtml(m[0])}</b>
@@ -890,6 +894,10 @@ function openExpResult(expInfo){
   $('exp-body').innerHTML=pHtml+plHtml+msHtml;
   $('exp-modal').classList.add('open');
 }
+$('rematch-exp').onclick=()=>{
+  $('exp-modal').classList.remove('open');
+  start();
+};
 $('close-exp').onclick=()=>{$('exp-modal').classList.remove('open');$('ov').style.display='block';editor()};
 
 function openHistory(){
