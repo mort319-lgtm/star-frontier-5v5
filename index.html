@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.15-slowmo-pod-launch
+  Version: v0.9.16-launch-wait
   Updated: 2026-12-28
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦/小拠点HPバー・役割バッジ・MS顔切り抜き）
     - 防衛の反対レーン反転フリック、索敵・ターゲット固定（射程準拠＋被弾アグロ維持）
     - 制圧の拠点有利1.5倍、破壊済み拠点すり抜け、拠点・母艦のマルチターゲット低頻度弱攻撃
     - 戦艦・拠点・MS 破壊時の爆発エフェクト＆撃破スローモーション後にリザルト遷移
-    - MS出撃時の母艦ポッド高速射出＆着弾フェードイン演出
+    - MS出撃時の母艦ポッド高速射出＆着弾完了まで待機（ワープ防止）
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
     - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv表示、現在スロットへの反映対応）
     - プレイヤー／MS／PL 個別Lv・EXP成長とステータス強化（4要素スタックバー・明度差で内訳可視化）
@@ -19,7 +19,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.15)</title>
+<title>星界戦線 5対5 (v0.9.16)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -274,7 +274,7 @@ summary{font-weight:700;cursor:pointer}
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.15-slowmo-pod-launch';
+const APP_VERSION = 'v0.9.16-launch-wait';
 const APP_UPDATED = '2026-12-28';
 
 window.addEventListener('error',e=>{
@@ -940,7 +940,7 @@ function deploy(u,p){
   const tx=band(p)?(u.lane?Math.max(195,p.x):Math.min(165,p.x)):p.x,ty=p.y;
   const sx=180,sy=u.team?18:502;
   u.x=sx;u.y=sy;u.tx=tx;u.ty=ty;
-  u.launch={t:0,dur:.26,sx,sy,tx,ty};
+  u.launch={t:0,dur:.28,sx,sy,tx,ty};
   return true;
 }
 
@@ -1005,7 +1005,7 @@ function hurt(v,d,attacker){
     spawnExplosion(v.x,v.y,1,v.team);
     return;
   }
-  if(attacker&&attacker.team!==v.team&&!attacker.down&&R[v.t]!=='制圧'&&!v.moveLane){
+  if(attacker&&attacker.team!==v.team&&!attacker.down&&!attacker.launch&&R[v.t]!=='制圧'&&!v.moveLane){
     v.lock=attacker;
     v.aggro=true;
   }
@@ -1038,7 +1038,7 @@ function triggerShipBreaks(){
 function targets(u){
   const by=u.team?502:18,r=mainRange(u);
   return{
-    f:R[u.t]==='制圧'?[]:U.filter(v=>v.team!==u.team&&!v.down&&dist(u,v)<=r&&sees(u,v)),
+    f:R[u.t]==='制圧'?[]:U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&dist(u,v)<=r&&sees(u,v)),
     p:P.filter(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=r),
     m:Math.abs(u.y-by)<=r,
     by
@@ -1046,7 +1046,7 @@ function targets(u){
 }
 const canHit=u=>{const t=targets(u);return t.f.length>0||t.p.length>0||t.m};
 function special(team,u){
-  if(over||ending||gauge[team]<2||u.down||!canHit(u))return;
+  if(over||ending||gauge[team]<2||u.down||u.launch||!canHit(u))return;
   const{f,p,m,by}=targets(u),pow=TYPES[u.t][7],line=(x,y)=>fx.push({a:u,x,y,l:.5,w:6,team});
   gauge[team]-=2;
   f.forEach(v=>{hurt(v,pow*adv(u,v),u);line(v.x,v.y)});
@@ -1058,7 +1058,7 @@ $('sp').onclick=()=>special(0,mine(sel));
 
 function validLock(u){
   const v=u.lock,r=mainRange(u);
-  if(!v||v.down||v.team===u.team)return false;
+  if(!v||v.down||v.launch||v.team===u.team)return false;
   if(u.aggro) return true;
   if(band(v)&&+(v.x>180)!==u.lane)return false;
   if(!sees(u,v))return false;
@@ -1069,11 +1069,11 @@ function validLock(u){
 function ai(){
   const w=U.filter(u=>u.team&&u.down===-1);
   if(w.length)deploy(w[Math.random()*w.length|0]);
-  U.filter(u=>!u.down).forEach(u=>{
+  U.filter(u=>!u.down&&!u.launch).forEach(u=>{
     const T=TYPES[u.t],t=u.team,r=mainRange(u);
     if(t)special(t,u);
     if(t&&R[u.t]==='防衛'&&!(time>u.sw)){
-      const n=l=>U.filter(v=>!v.team&&!v.down&&v.y<260&&+(v.x>180)===l).length;
+      const n=l=>U.filter(v=>!v.team&&!v.down&&!v.launch&&v.y<260&&+(v.x>180)===l).length;
       if(cost[1]>=3&&n(1-u.lane)>n(u.lane)){cost[1]-=3;u.lane=1-u.lane;u.lock=null;u.aggro=false;u.moveLane=true;u.sw=time-8}
     }
 
@@ -1087,7 +1087,7 @@ function ai(){
 
     if(R[u.t]==='殲滅'){
       if(!u.lock){
-        const f=U.filter(v=>v.team!==t&&!v.down&&!(band(v)&&+(v.x>180)!==u.lane)&&sees(u,v)&&dist(u,v)<=r)
+        const f=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&!(band(v)&&+(v.x>180)!==u.lane)&&sees(u,v)&&dist(u,v)<=r)
                  .sort((a,b)=>dist(u,a)-dist(u,b))[0];
         if(f){u.lock=f;u.aggro=false}
       }
@@ -1095,7 +1095,7 @@ function ai(){
     }else if(R[u.t]==='防衛'){
       const a=P.find(b=>b.team===t&&b.hp>0&&+(b.x>180)===u.lane)||{x:u.lane?260:100,y:t?60:460};
       if(!u.lock){
-        const e=U.filter(v=>v.team!==t&&!v.down&&sees(u,v)&&dist(u,v)<=r)
+        const e=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&sees(u,v)&&dist(u,v)<=r)
                  .sort((x,y)=>dist(u,x)-dist(u,y))[0];
         if(e){u.lock=e;u.aggro=false}
       }
@@ -1130,7 +1130,7 @@ function step(dt){
       if(p.hp<=0)continue;
       p.cool=(p.cool||0)-dt;
       if(p.cool>0)continue;
-      const foes=U.filter(v=>v.team!==p.team&&!v.down&&dist(p,v)<=BASE_RANGE);
+      const foes=U.filter(v=>v.team!==p.team&&!v.down&&!v.launch&&dist(p,v)<=BASE_RANGE);
       if(foes.length){
         p.cool=BASE_INTERVAL;
         for(const v of foes){
@@ -1145,7 +1145,7 @@ function step(dt){
       baseCool[t]=(baseCool[t]||0)-dt;
       if(baseCool[t]>0)continue;
       const mPos={x:180,y:t?12:508};
-      const foes=U.filter(v=>v.team!==t&&!v.down&&dist(mPos,v)<=BASE_RANGE);
+      const foes=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&dist(mPos,v)<=BASE_RANGE);
       if(foes.length){
         baseCool[t]=BASE_INTERVAL;
         for(const v of foes){
@@ -1165,7 +1165,14 @@ function step(dt){
         const ease=1-Math.pow(1-p,3);
         u.x=u.launch.sx+(u.launch.tx-u.launch.sx)*ease;
         u.y=u.launch.sy+(u.launch.ty-u.launch.sy)*ease;
-        if(p>=1){u.launch=null;u.x=u.tx;u.y=u.ty}
+        if(p>=1){
+          u.x=u.launch.tx;
+          u.y=u.launch.ty;
+          u.tx=u.x;
+          u.ty=u.y;
+          u.cool=Math.max(u.cool,.25);
+          u.launch=null;
+        }
         continue;
       }
 
@@ -1213,7 +1220,7 @@ function step(dt){
         if(u.lock){
           if(u.aggro || dist(u,u.lock)<=r+6) f=u.lock;
         }else{
-          const near=U.filter(v=>v.team!==u.team&&!v.down&&dist(u,v)<=r&&sees(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];
+          const near=U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&dist(u,v)<=r&&sees(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];
           if(near){u.lock=near;u.aggro=false;f=near}
         }
       }
