@@ -1,14 +1,21 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.6-safe-slots
+  Version: v0.9.7-full-integrated
   Updated: 2026-12-28
+  Features:
+    - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦/小拠点HPバー・役割バッジ・MS顔切り抜き）
+    - 防衛の反対レーン反転フリック、索敵・ターゲット固定（射程準拠＋被弾アグロ維持）
+    - 制圧の拠点有利1.5倍、破壊済み拠点すり抜け、拠点・母艦のマルチターゲット低頻度弱攻撃
+    - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
+    - 戦績・相手デッキ履歴（現在スロットへの反映対応）
+    - プレイヤー／MS／PL 個別Lv・EXP成長とステータス強化
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.6)</title>
+<title>星界戦線 5対5 (v0.9.7)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -16,11 +23,17 @@
   --c1:#f6b98f;--c2:#9db8f0;--c3:#a5dca8;
   color-scheme:light;
 }
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]){--bg:#0c1424;--ink:#e6eefc;--panel:#18243c;--me:#6fb6ff;--hot:#ffc35c;color-scheme:dark}
+}
+:root[data-theme=dark]{--bg:#0c1424;--ink:#e6eefc;--panel:#18243c;--me:#6fb6ff;--hot:#ffc35c;color-scheme:dark}
+
 html,body{height:100%;margin:0;overscroll-behavior:none}
 body{
   background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;
   display:flex;flex-direction:column;max-width:460px;margin:auto;
   user-select:none;-webkit-user-select:none;position:relative;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 }
 #hud{display:flex;justify-content:space-between;padding:6px 10px;font-weight:700;font-size:14px;flex-shrink:0}
 canvas{flex:1;min-height:0;width:100%;object-fit:contain;touch-action:none}
@@ -31,6 +44,7 @@ canvas{flex:1;min-height:0;width:100%;object-fit:contain;touch-action:none}
 }
 .card.sel{border-color:var(--hot)}
 .card span.st{display:block;white-space:pre-line;min-height:2.8em;line-height:1.4}
+.card.drag{border-color:var(--me);transform:scale(1.06)}
 .card i{display:block;height:4px;background:var(--me);margin-top:3px;font-style:normal}
 .face{display:flex;height:36px;gap:2px;pointer-events:none;margin-bottom:2px}
 .face .fbox{
@@ -43,6 +57,8 @@ button.big{
   border:2px solid var(--hot);background:var(--panel);color:var(--hot);cursor:pointer;flex-shrink:0;
 }
 #sp{pointer-events:none}
+
+/* 編成画面 */
 #ov{
   position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);
   width:min(100%,460px);background:var(--bg);display:block;
@@ -55,11 +71,13 @@ summary{font-weight:700;cursor:pointer}
   display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;
 }
 .lv-box{justify-content:space-between;font-weight:700}
+.lv-sub{font-size:11px;opacity:.85;font-weight:600}
 .acct select,.acct input,.slot-bar input{
   padding:5px 7px;border-radius:5px;border:1px solid rgba(128,128,128,.45);
   background:var(--bg);color:var(--ink);font-size:12px;
 }
-.acct input,.slot-bar input{flex:1;min-width:95px}
+.acct input{flex:1;min-width:110px}
+.slot-bar input{flex:1;min-width:95px}
 .acct button,.slot-bar button{
   padding:5px 9px;border-radius:5px;border:1px solid var(--me);
   background:var(--bg);color:var(--me);font-weight:700;font-size:12px;cursor:pointer;
@@ -73,6 +91,7 @@ summary{font-weight:700;cursor:pointer}
   margin-left:auto;padding:6px 10px;border-radius:6px;border:2px solid var(--me);
   background:var(--panel);color:var(--me);font-weight:700;font-size:12px;cursor:pointer;
 }
+#deck{display:block;width:100%}
 .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px}
 .tabs button{
   display:flex;flex-direction:column;align-items:stretch;gap:2px;
@@ -102,7 +121,7 @@ summary{font-weight:700;cursor:pointer}
   width:100%;min-height:36px;font-size:13px;padding:4px 6px;border-radius:4px;
   background:var(--bg);color:var(--ink);border:1px solid rgba(128,128,128,.45);
 }
-.lv-tag{font-size:11px;font-weight:700}
+.lv-tag{font-size:11px;font-weight:700;color:var(--ink);opacity:.9}
 .type{
   display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;
   background:var(--role);color:#101828;border-radius:4px;padding:4px 6px;margin:8px 0;
@@ -119,6 +138,8 @@ summary{font-weight:700;cursor:pointer}
 .thumb img.ok,.abox img.ok,.fbox img.ok{opacity:1}
 #go{position:sticky;bottom:0;width:100%;margin:8px 0 0}
 #err{color:#c62828;font-size:12px;white-space:pre-wrap;margin:6px 0}
+
+/* 戦績・相手デッキ履歴モーダル */
 #hist-modal{
   display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;
   align-items:center;justify-content:center;padding:12px;
@@ -126,23 +147,32 @@ summary{font-weight:700;cursor:pointer}
 #hist-modal.open{display:flex}
 .hist-box{
   width:min(100%,440px);max-height:86vh;overflow-y:auto;
-  background:var(--bg);color:var(--ink);border-radius:10px;padding:12px;border:2px solid var(--me);
+  background:var(--bg);color:var(--ink);border-radius:10px;padding:12px;
+  border:2px solid var(--me);
 }
 .hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .hist-head h2{margin:0;font-size:17px}
-.hist-summary,.match-card{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:8px;font-size:12px}
+.hist-summary{background:var(--panel);border-radius:8px;padding:8px;font-size:13px;margin-bottom:10px;font-weight:700}
+.match-card{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:8px;font-size:12px}
 .match-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}
 .badge-win{color:#15803d;font-weight:800}
 .badge-lose{color:#b91c1c;font-weight:800}
 .badge-draw{color:#a85a00;font-weight:800}
-.enemy-list{display:grid;grid-template-columns:1fr;gap:3px;margin:6px 0;font-size:11px}
+.enemy-list{display:grid;grid-template-columns:1fr;gap:3px;margin:6px 0;font-size:11px;opacity:.95}
+.match-actions{display:flex;gap:6px;margin-top:6px}
 .match-actions button{
   padding:4px 8px;border-radius:5px;border:1px solid var(--me);
   background:var(--bg);color:var(--me);font-weight:700;font-size:11px;cursor:pointer;
 }
+#boot-err{
+  position:fixed;top:6px;left:6px;right:6px;z-index:99;
+  background:#7f1d1d;color:#fff;padding:8px;border-radius:6px;
+  font-size:12px;white-space:pre-wrap;display:none;
+}
 </style>
 </head>
 <body>
+<div id="boot-err"></div>
 <div id="hud"><span id="my"></span><span id="time"></span><span id="en"></span></div>
 <canvas id="c" width="360" height="520"></canvas>
 <div id="cards"></div>
@@ -150,39 +180,45 @@ summary{font-weight:700;cursor:pointer}
 
 <div id="ov">
   <h1 id="title">星界戦線 5対5</h1>
+
   <div class="acct">
     <select id="acct-select" aria-label="アカウント切替"></select>
     <input id="acct-name" type="text" maxlength="16" placeholder="新規ユーザー名">
     <button type="button" id="acct-create">作成/切替</button>
     <button type="button" class="sub" id="acct-del">削除</button>
   </div>
-  <div class="lv-box">
+
+  <div class="lv-box" id="lv-box">
     <span id="player-lv">プレイヤー Lv.1</span>
-    <span id="player-exp">EXP 0 / 100</span>
+    <span class="lv-sub" id="player-exp">EXP 0 / 100</span>
   </div>
+
   <details>
     <summary>遊び方</summary>
-    <p id="msg">下のカードをタップし、光っている範囲をタップすると出撃します。防衛機体は長押しして左右どちらかにフリックするとコスト3で反対レーンへ移動します。</p>
+    <p id="msg">下のカードをタップし、光っている範囲をタップすると、コストを使って出撃します。敵の小拠点を壊すと、その周りからも出撃できます。<br>共有の必殺ゲージが2以上あるとき、出撃中の機体のカードを長押しして下にドラッグすると必殺技を使います。防衛機体は長押しして左右どちらかにフリックするとコスト3で反対レーンへ移動します。<br>コストは10から始まり、2秒で1溜まります。出撃した後の移動、攻撃は自動です。<br>下の青が自軍、上の赤が敵軍です。小拠点（HP300）を壊すと相手の母艦（HP1000）に150のダメージです。<br>時間切れのときは、母艦の耐久が多いほうが勝ちです。</p>
   </details>
+
   <div class="meta-row">
     <b id="total"></b>
     <button type="button" id="open-hist">戦績・相手デッキ</button>
   </div>
+
   <div class="slot-bar">
     <div class="slot-tabs" id="slot-tabs"></div>
     <input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）">
     <button type="button" id="slot-save">保存</button>
     <button type="button" class="sub" id="slot-reset">初期化</button>
   </div>
+
   <div id="deck"></div>
   <div id="err"></div>
   <button type="button" class="big" id="go">このデッキで対戦する</button>
 </div>
 
-<div id="hist-modal">
+<div id="hist-modal" role="dialog" aria-modal="true" aria-labelledby="hist-title">
   <div class="hist-box">
     <div class="hist-head">
-      <h2>戦績・相手デッキ履歴</h2>
+      <h2 id="hist-title">戦績・相手デッキ履歴</h2>
       <button type="button" id="close-hist">閉じる</button>
     </div>
     <div class="hist-summary" id="hist-summary"></div>
@@ -191,7 +227,14 @@ summary{font-weight:700;cursor:pointer}
 </div>
 
 <script>
-const APP_VERSION='v0.9.6-safe-slots';
+const APP_VERSION = 'v0.9.7-full-integrated';
+const APP_UPDATED = '2026-12-28';
+
+window.addEventListener('error',e=>{
+  const el=document.getElementById('boot-err');
+  if(el){el.style.display='block';el.textContent='JS Error: '+(e.message||'')+' @ '+(e.lineno||0);}
+});
+
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
 
 const MS=[
@@ -204,7 +247,11 @@ const MS=[
   ['耐久・低',2,150,8,10,60,24,50,1],
   ['耐久・高',4,240,12,16,80,26,80,0]
 ];
+const want=T=>T[9]?24:T[4]*.9;
+const keep=(u,f,T)=>{const d=dist(u,f)||1,w=want(T);return{x:f.x+(u.x-f.x)/d*w,y:f.y+((u.y-f.y)/d||(u.team?-1:1))*w}};
+
 const PL=['制圧','殲滅','防衛'].flatMap(role=>[['遠',2,40,7,1,6],['近',2,50,1,8,6],['機',1,30,2,3,14],['耐',2,100,2,2,4]].map(([n,...v])=>[n,role,...v]));
+
 const ART=[
   ['UNIT-01','UNIT-02','UNIT-03','UNIT-04','UNIT-05','UNIT-06','UNIT-07','UNIT-08'],
   ['PL-01','PL-02','PL-03','PL-04','PL-05','PL-06','PL-07','PL-08','PL-09','PL-10','PL-11','PL-12']
@@ -223,13 +270,20 @@ function getUnitHead(msIndex){
   const entry={ready:false,canvas:document.createElement('canvas')};
   entry.canvas.width=64; entry.canvas.height=64;
   headCache[msIndex]=entry;
+
   const img=new Image();
   img.onload=()=>{
     const hg=entry.canvas.getContext('2d');
-    const cropSize=Math.min(img.width*0.36,img.height*0.22);
+    const w=img.width, h=img.height;
+    const cropSize=Math.min(w*0.36, h*0.22);
+    const sx=w*0.5 - cropSize*0.5;
+    const sy=h*0.13;
     hg.clearRect(0,0,64,64);
-    hg.beginPath(); hg.arc(32,32,31,0,Math.PI*2); hg.clip();
-    hg.drawImage(img,img.width*0.5-cropSize*0.5,img.height*0.13,cropSize,cropSize,0,0,64,64);
+    hg.beginPath();
+    hg.arc(32,32,31,0,Math.PI*2);
+    hg.closePath();
+    hg.clip();
+    hg.drawImage(img, sx, sy, cropSize, cropSize, 0, 0, 64, 64);
     entry.ready=true;
   };
   img.src='art/'+encodeURIComponent(f)+'.png';
@@ -237,338 +291,20 @@ function getUnitHead(msIndex){
 }
 for(let i=0;i<MS.length;i++) getUnitHead(i);
 
-const MAX_LV=20,ACCT_KEY='sf5_accounts_v1',CUR_KEY='sf5_cur_user_v1',MAX_SLOTS=3;
-const DEFAULT_DECK=[[4,6],[3,5],[7,11],[1,0],[5,2]];
-const cloneDeck=d=>d.map(x=>[...x]);
-const validDeck=d=>Array.isArray(d)&&d.length===5&&d.every(x=>Array.isArray(x)&&Number.isInteger(x[0])&&Number.isInteger(x[1])&&MS[x[0]]&&PL[x[1]]);
-const reqExpForLevel=lv=>100+(lv-1)*45;
+// レベル＆EXP計算
+const MAX_LV=20;
+function reqExpForLevel(lv){return 100+(lv-1)*45}
 function applyExp(entity,addExp){
-  let lv=Math.max(1,Math.min(MAX_LV,entity.lv||1));
-  let exp=Math.max(0,entity.exp||0)+Math.max(0,addExp||0);
+  let lv=Math.max(1,Math.min(MAX_LV,entity?.lv||1));
+  let exp=Math.max(0,entity?.exp||0)+Math.max(0,addExp||0);
   let gainedLv=0;
-  while(lv<MAX_LV){const need=reqExpForLevel(lv);if(exp>=need){exp-=need;lv++;gainedLv++}else break}
-  if(lv>=MAX_LV)exp=0;
+  while(lv<MAX_LV){
+    const need=reqExpForLevel(lv);
+    if(exp>=need){exp-=need;lv++;gainedLv++}else break;
+  }
+  if(lv>=MAX_LV) exp=0;
   return{lv,exp,gainedLv};
 }
-function normalizeProgMap(raw,count){
+function makeProgMap(count){
   const o={};
-  for(let i=0;i<count;i++){
-    const e=raw&&raw[i];
-    o[i]={lv:Math.max(1,Math.min(MAX_LV,Number.isInteger(e?.lv)?e.lv:1)),exp:Math.max(0,Number.isFinite(e?.exp)?e.exp:0)};
-  }
-  return o;
-}
-function normalizeAccount(acc){
-  const base=acc&&typeof acc==='object'?acc:{};
-  const fallback=validDeck(base.deck)?cloneDeck(base.deck):cloneDeck(DEFAULT_DECK);
-  const rawSlots=Array.isArray(base.slots)?base.slots:[];
-  const slots=[];
-  for(let i=0;i<MAX_SLOTS;i++){
-    const s=rawSlots[i];
-    slots.push({
-      name:(s&&typeof s.name==='string'&&s.name.trim())?s.name.trim().slice(0,16):('デッキ'+(i+1)),
-      deck:s&&validDeck(s.deck)?cloneDeck(s.deck):(i===0?fallback:cloneDeck(DEFAULT_DECK))
-    });
-  }
-  const activeSlot=Math.max(0,Math.min(MAX_SLOTS-1,Number.isInteger(base.activeSlot)?base.activeSlot:0));
-  return{
-    activeSlot,slots,
-    matches:Array.isArray(base.matches)?base.matches:[],
-    deck:cloneDeck(slots[activeSlot].deck),
-    playerLv:Math.max(1,Math.min(MAX_LV,Number.isInteger(base.playerLv)?base.playerLv:1)),
-    playerExp:Math.max(0,Number.isFinite(base.playerExp)?base.playerExp:0),
-    msProg:normalizeProgMap(base.msProg,MS.length),
-    plProg:normalizeProgMap(base.plProg,PL.length)
-  };
-}
-function loadAccounts(){
-  try{
-    const raw=JSON.parse(localStorage.getItem(ACCT_KEY))||{};
-    const out={};
-    for(const k of Object.keys(raw)) out[k]=normalizeAccount(raw[k]);
-    return out;
-  }catch{return{}}
-}
-function saveAccounts(obj){try{localStorage.setItem(ACCT_KEY,JSON.stringify(obj))}catch{}}
-function ensureAccount(){
-  const accts=loadAccounts();
-  let cur=localStorage.getItem(CUR_KEY);
-  if(!cur||!accts[cur]){
-    cur=Object.keys(accts)[0]||'ゲスト';
-    if(!accts[cur]) accts[cur]=normalizeAccount({matches:[]});
-    saveAccounts(accts);
-    try{localStorage.setItem(CUR_KEY,cur)}catch{}
-  }
-  return cur;
-}
-let currentUser=ensureAccount();
-let currentAccount=normalizeAccount(loadAccounts()[currentUser]);
-let activeSlot=currentAccount.activeSlot;
-let deck=cloneDeck(currentAccount.slots[activeSlot].deck);
-let lastEnemyDeck=[];
-
-const escapeHtml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-const encodeAttr=s=>escapeHtml(s).replace(/"/g,'&quot;');
-
-function syncAccountState(){
-  const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
-  currentAccount=acc;activeSlot=acc.activeSlot;deck=cloneDeck(acc.slots[activeSlot].deck);
-  accts[currentUser]=acc;saveAccounts(accts);
-  try{localStorage.setItem(CUR_KEY,currentUser)}catch{}
-}
-function persistCurrentDeck(customName){
-  const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
-  acc.activeSlot=activeSlot;acc.slots[activeSlot].deck=cloneDeck(deck);
-  if(typeof customName==='string'&&customName.trim())acc.slots[activeSlot].name=customName.trim().slice(0,16);
-  acc.deck=cloneDeck(deck);currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);
-}
-function renderAccountAndSlots(){
-  const accts=loadAccounts(),names=Object.keys(accts);
-  $('acct-select').innerHTML=names.map(n=>'<option value="'+encodeAttr(n)+'"'+(n===currentUser?' selected':'')+'>'+escapeHtml(n)+'</option>').join('');
-  const acc=normalizeAccount(accts[currentUser]);currentAccount=acc;
-  $('player-lv').textContent='プレイヤー Lv.'+acc.playerLv+' ('+APP_VERSION+')';
-  $('player-exp').textContent='EXP '+acc.playerExp+' / '+reqExpForLevel(acc.playerLv);
-  $('slot-tabs').innerHTML=acc.slots.map((s,i)=>'<button type="button" data-slot="'+i+'" class="'+(i===activeSlot?'active':'')+'">'+escapeHtml(s.name)+'</button>').join('');
-  if(document.activeElement!==$('slot-name'))$('slot-name').value=acc.slots[activeSlot].name;
-}
-
-function getMsBonus(m,isPlayerTeam){
-  if(!isPlayerTeam)return{hp:0,far:0,near:0,spd:0,lv:1};
-  const lv=currentAccount.msProg?.[m]?.lv||1,pBonus=Math.max(0,(currentAccount.playerLv||1)-1),d=lv-1;
-  return{lv,hp:d*14+pBonus*3,far:Math.floor(d*1.4+pBonus*.25),near:Math.floor(d*1.4+pBonus*.25),spd:Math.floor(d*.8)};
-}
-function getPlBonus(p,isPlayerTeam){
-  if(!isPlayerTeam)return{hp:0,far:0,near:0,spd:0,lv:1};
-  const lv=currentAccount.plProg?.[p]?.lv||1,d=lv-1;
-  return{lv,hp:d*10,far:Math.floor(d),near:Math.floor(d),spd:Math.floor(d*.7)};
-}
-const stats=([m,p],isPlayerTeam=true)=>{
-  const a=MS[m],b=PL[p],mb=getMsBonus(m,isPlayerTeam),pb=getPlBonus(p,isPlayerTeam);
-  return[a[0],b[0],a[2]+b[3]+mb.hp+pb.hp,a[3]+b[4]+mb.far+pb.far,a[5],a[6]+b[6]+mb.spd+pb.spd,a[4]+b[5]+mb.near+pb.near,a[7]+(mb.lv-1)*4,a[0].split('・')[0],a[8],m,p];
-};
-const price=([m,p])=>MS[m][1]+PL[p][2];
-
-function buildEnemyDeck(){
-  const pool=[...Array(MS.length).keys()].sort(()=>Math.random()-.5);
-  return[0,1,2,3,4].map(i=>[pool[i%pool.length],(i*2+1)%PL.length]);
-}
-let TYPES,R,C;
-function setup(){
-  const enemyDeck=buildEnemyDeck();lastEnemyDeck=cloneDeck(enemyDeck);
-  TYPES=deck.map(d=>stats(d,true)).concat(enemyDeck.map(d=>stats(d,false)));
-  C=deck.concat(enemyDeck).map(price);
-  R=deck.concat(enemyDeck).map(x=>PL[x[1]][1]);
-}
-
-let pick=0;
-function editor(){
-  try{
-    $('err').textContent='';renderAccountAndSlots();
-    const box=$('deck'),roleCol={'殲滅':'var(--c1)','制圧':'var(--c2)','防衛':'var(--c3)'};
-    const opts=(list,j,sel,isMs)=>list.map((x,n)=>{
-      const lv=isMs?(currentAccount.msProg?.[n]?.lv||1):(currentAccount.plProg?.[n]?.lv||1);
-      return'<option value="'+n+'"'+(n===sel?' selected':'')+'>'+(j?x[1]+'・'+x[0]:x[0])+' (Lv.'+lv+')</option>';
-    }).join('');
-    const tabs='<div class="tabs">'+deck.map((d,k)=>
-      '<button type="button" data-s="'+k+'" class="'+(k===pick?'on':'')+'" style="--role:'+roleCol[PL[d[1]][1]]+'">'+
-      '<span class="thumb">'+artLabel(0,d[0])+artImg(0,d[0])+'</span>'+
-      '<span class="thumb">'+artLabel(1,d[1])+artImg(1,d[1])+'</span>'+
-      '<small>'+PL[d[1]][1]+' '+price(d)+'</small></button>'
-    ).join('')+'</div>';
-    const d=deck[pick],a=MS[d[0]],b=PL[d[1]],T=stats(d,true),mb=getMsBonus(d[0],true),pb=getPlBonus(d[1],true);
-    const section='<section style="--role:'+roleCol[b[1]]+'"><div class="head"><div class="art">'+
-      '<div class="abox">'+artLabel(0,d[0])+artImg(0,d[0])+'</div>'+
-      '<div class="abox">'+artLabel(1,d[1])+artImg(1,d[1])+'</div>'+
-      '</div><div class="sel2">'+
-      '<div class="lv-tag">MS Lv.'+mb.lv+' ／ PL Lv.'+pb.lv+'</div>'+
-      '<select data-k="'+pick+'" data-j="0">'+opts(MS,0,d[0],true)+'</select>'+
-      '<select data-k="'+pick+'" data-j="1">'+opts(PL,1,d[1],false)+'</select>'+
-      '</div></div></section>';
-    box.innerHTML=tabs+section;
-    $('total').textContent='総コスト '+deck.reduce((n,x)=>n+price(x),0);
-  }catch(e){$('err').textContent='編成描画エラー: '+(e?.message||e)}
-}
-
-$('acct-select').onchange=e=>{if(loadAccounts()[e.target.value]){currentUser=e.target.value;syncAccountState();pick=0;editor()}};
-$('acct-create').onclick=()=>{
-  const raw=$('acct-name').value.trim().slice(0,16);if(!raw)return;
-  const accts=loadAccounts();if(!accts[raw])accts[raw]=normalizeAccount({matches:[]});
-  currentUser=raw;saveAccounts(accts);syncAccountState();$('acct-name').value='';pick=0;editor();
-};
-$('acct-del').onclick=()=>{
-  const accts=loadAccounts(),names=Object.keys(accts);if(names.length<=1)return;
-  delete accts[currentUser];currentUser=Object.keys(accts)[0];saveAccounts(accts);syncAccountState();pick=0;editor();
-};
-$('slot-tabs').onclick=e=>{
-  const btn=e.target.closest('[data-slot]');if(!btn)return;
-  persistCurrentDeck();
-  const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
-  activeSlot=+btn.getAttribute('data-slot');acc.activeSlot=activeSlot;accts[currentUser]=acc;saveAccounts(accts);
-  deck=cloneDeck(acc.slots[activeSlot].deck);pick=0;editor();
-};
-$('slot-save').onclick=()=>{persistCurrentDeck($('slot-name').value);editor()};
-$('slot-reset').onclick=()=>{deck=cloneDeck(DEFAULT_DECK);persistCurrentDeck('デッキ'+(activeSlot+1));pick=0;editor()};
-
-function recordMatch(myHp,enHp){
-  const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
-  const a=Math.max(0,myHp|0),b=Math.max(0,enHp|0),res=a===b?'DRAW':a>b?'WIN':'LOSE';
-  const pExpGain=res==='WIN'?120:res==='DRAW'?70:50,unitExpGain=res==='WIN'?80:res==='DRAW'?50:35;
-  const pRes=applyExp({lv:acc.playerLv,exp:acc.playerExp},pExpGain);
-  acc.playerLv=pRes.lv;acc.playerExp=pRes.exp;
-  for(const [m,p] of deck){
-    acc.msProg[m]=applyExp(acc.msProg[m],unitExpGain);
-    acc.plProg[p]=applyExp(acc.plProg[p],unitExpGain);
-  }
-  acc.matches.unshift({at:new Date().toLocaleString('ja-JP'),res,myHp:a,enHp:b,pExpGain,enemyDeck:cloneDeck(lastEnemyDeck)});
-  acc.matches=acc.matches.slice(0,30);
-  acc.slots[activeSlot].deck=cloneDeck(deck);acc.deck=cloneDeck(deck);
-  currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);
-  return{pExpGain,gainedLv:pRes.gainedLv,playerLv:acc.playerLv};
-}
-function openHistory(){
-  const acc=normalizeAccount(loadAccounts()[currentUser]),ms=acc.matches||[];
-  const wins=ms.filter(x=>x.res==='WIN').length;
-  $('hist-summary').textContent=`${currentUser}（Lv.${acc.playerLv}）：${wins}勝 / 全${ms.length}戦`;
-  $('hist-list').innerHTML=ms.length?ms.map((m,idx)=>{
-    const cls=m.res==='WIN'?'badge-win':m.res==='LOSE'?'badge-lose':'badge-draw';
-    const label=m.res==='WIN'?'勝利':m.res==='LOSE'?'敗北':'引き分け';
-    return`<div class="match-card"><div class="match-top"><span class="${cls}">${label} ${m.myHp} - ${m.enHp}</span><span>${escapeHtml(m.at||'')}</span></div><div class="match-actions"><button type="button" data-copy="${idx}">相手デッキを反映</button></div></div>`;
-  }).join(''):'<p style="font-size:12px">履歴はまだありません。</p>';
-  $('hist-modal').classList.add('open');
-}
-$('open-hist').onclick=openHistory;
-$('close-hist').onclick=()=>$('hist-modal').classList.remove('open');
-$('hist-list').onclick=e=>{
-  const btn=e.target.closest('[data-copy]');if(!btn)return;
-  const target=normalizeAccount(loadAccounts()[currentUser]).matches?.[+btn.getAttribute('data-copy')];
-  if(!target||!validDeck(target.enemyDeck))return;
-  deck=cloneDeck(target.enemyDeck);persistCurrentDeck();pick=0;editor();$('hist-modal').classList.remove('open');
-};
-$('deck').addEventListener('click',e=>{const t=e.target.closest('[data-s]');if(t){pick=+t.getAttribute('data-s');editor()}});
-$('deck').addEventListener('change',e=>{
-  const q=e.target;if(!q.matches('select[data-k]'))return;
-  const k=+q.getAttribute('data-k'),j=+q.getAttribute('data-j'),v=+q.value;
-  deck[k][j]=v;persistCurrentDeck();editor();
-});
-
-let U,P,bases,baseCool,time,gauge,sel,over=true,fx,last,think,recorded=false,cost,tip='',tipEnd=0;
-const BASE_RANGE=110,BASE_INTERVAL=2.6,POST_DMG=14,MOTHERSHIP_DMG=22;
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),band=a=>a.y>100&&a.y<420,sees=(a,b)=>!(band(a)&&band(b)&&(a.x<180)!==(b.x<180));
-const mainRange=u=>TYPES[u.t][4],siegeAdv=u=>R[u.t]==='制圧'?1.5:1,adv=(a,b)=>R[a.t]==='殲滅'&&R[b.t]==='防衛'?1.5:1;
-const guard=(team,near)=>U.some(d=>d.team===team&&!d.down&&R[d.t]==='防衛'&&near(d))?.2:1;
-const zone=(t,p)=>(t?p.y<=260:p.y>=260)||P.some(b=>b.team!==t&&b.hp<=0&&Math.hypot(b.x-p.x,b.y-p.y)<=60);
-const mine=i=>U.find(u=>!u.team&&u.i===i);
-
-function unit(t,team,i){const x=50+i*65,y=team?70:450;return{t,team,i,x,y,tx:x,ty:y,hp:TYPES[t][2],down:-1,cool:0,lane:+(i>2),lock:null,aggro:false,moveLane:false}}
-function start(){
-  setup();cost=[10,10];U=[];
-  P=[0,1].flatMap(team=>[65,295].map(x=>({x,y:team?135:385,team,hp:300,cool:0})));
-  for(let i=0;i<5;i++)U.push(unit(i,0,i),unit(i+5,1,i));
-  bases=[1000,1000];baseCool=[0,0];time=100;gauge=[0,0];sel=-1;fx=[];think=0;over=false;recorded=false;
-  $('ov').style.display='none';last=performance.now();cards();requestAnimationFrame(loop);
-}
-function deploy(u,p){
-  if(u.down!==-1||cost[u.team]<C[u.t])return false;
-  if(!p)p={x:30+Math.random()*300,y:u.team?60:460};
-  if(!zone(u.team,p))return false;
-  cost[u.team]-=C[u.t];u.down=0;u.hp=TYPES[u.t][2];u.lane=p.x<180?0:1;u.lock=null;u.aggro=false;u.moveLane=false;
-  u.x=u.tx=p.x;u.y=u.ty=p.y;return true;
-}
-function cards(){
-  const box=$('cards');box.innerHTML='';
-  TYPES.slice(0,5).forEach((T,i)=>{
-    const b=document.createElement('button');b.type='button';b.className='card';
-    b.innerHTML='<span class="face"><span class="fbox">'+artLabel(0,deck[i][0])+artImg(0,deck[i][0])+'</span><span class="fbox">'+artLabel(1,deck[i][1])+artImg(1,deck[i][1])+'</span></span>'+R[i]+'<br>'+T[8]+'<br>コスト'+C[i]+'<i></i><span class="st"></span>';
-    b.onclick=()=>{if(!over&&mine(i).down===-1)sel=i};
-    let x0,y0,timer,armed=false;
-    const stop=()=>{clearTimeout(timer);armed=false;b.classList.remove('drag')};
-    b.onpointerdown=e=>{
-      stop();if(over||mine(i).down)return;x0=e.clientX;y0=e.clientY;b.setPointerCapture(e.pointerId);
-      timer=setTimeout(()=>{armed=true;b.classList.add('drag');tip=R[i]==='防衛'?'左右フリック:反対レーン(C3)':'下ドラッグ:必殺';tipEnd=performance.now()+2000},220);
-    };
-    b.onpointermove=e=>{
-      const d=e.clientX-x0,v=e.clientY-y0,u=mine(i);if(!armed||u.down)return;
-      if(v>18&&v>Math.abs(d)){special(0,u);stop()}
-      else if(R[i]==='防衛'&&Math.abs(d)>22&&Math.abs(d)>Math.abs(v)&&cost[0]>=3){
-        cost[0]-=3;u.lane=1-u.lane;u.lock=null;u.aggro=false;u.moveLane=true;stop();
-      }
-    };
-    b.onpointerup=b.onpointercancel=stop;box.appendChild(b);
-  });
-}
-function pos(e){const r=cv.getBoundingClientRect(),s=Math.min(r.width/360,r.height/520);return{x:(e.clientX-r.left-(r.width-360*s)/2)/s,y:(e.clientY-r.top-(r.height-520*s)/2)/s}}
-cv.onpointerdown=e=>{if(over||sel<0)return;const p=pos(e);if(deploy(mine(sel),p))sel=-1};
-function hurt(v,d,attacker){
-  v.hp-=d*(.7+Math.random()*.6);
-  if(v.hp<=0){v.down=16;v.lock=null;v.aggro=false;v.moveLane=false;return}
-  if(attacker&&attacker.team!==v.team&&!attacker.down&&R[v.t]!=='制圧'&&!v.moveLane){v.lock=attacker;v.aggro=true}
-}
-function targets(u){const by=u.team?502:18,r=mainRange(u);return{f:R[u.t]==='制圧'?[]:U.filter(v=>v.team!==u.team&&!v.down&&dist(u,v)<=r&&sees(u,v)),p:P.filter(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=r),m:Math.abs(u.y-by)<=r,by}}
-const canHit=u=>{const t=targets(u);return t.f.length||t.p.length||t.m};
-function special(team,u){
-  if(over||gauge[team]<2||u.down||!canHit(u))return;
-  const{f,p,m,by}=targets(u),pow=TYPES[u.t][7];gauge[team]-=2;
-  f.forEach(v=>{hurt(v,pow*adv(u,v),u);fx.push({a:u,x:v.x,y:v.y,l:.4,w:5,team})});
-  p.forEach(b=>{b.hp-=pow*guard(b.team,d=>dist(d,b)<90)*siegeAdv(u);if(b.hp<=0)bases[b.team]-=150});
-  if(m)bases[1-team]-=pow*guard(1-team,d=>Math.abs(d.y-by)<90)*siegeAdv(u);
-}
-$('sp').onclick=()=>special(0,mine(sel));
-
-function step(dt){
-  time-=dt;think-=dt;
-  if(think<=0){
-    const w=U.filter(u=>u.team&&u.down===-1);if(w.length)deploy(w[Math.random()*w.length|0]);
-    U.filter(u=>!u.down).forEach(u=>{
-      const p=P.find(b=>b.team!==u.team&&b.hp>0&&+(b.x>180)===u.lane);
-      u.tx=u.lane?295:65;u.ty=p?p.y+(u.team?-30:30):(u.team?490:30);
-    });
-    think=.25;
-  }
-  for(const t of[0,1]){gauge[t]+=dt/.8/20;cost[t]=Math.min(25,cost[t]+dt/.8/2)}
-  for(const p of P){if(p.hp<=0)continue;p.cool=(p.cool||0)-dt;if(p.cool<=0){const foes=U.filter(v=>v.team!==p.team&&!v.down&&dist(p,v)<=BASE_RANGE);if(foes.length){p.cool=BASE_INTERVAL;foes.forEach(v=>hurt(v,POST_DMG,null))}}}
-  for(const u of U){
-    const T=TYPES[u.t],r=mainRange(u);
-    if(u.down){if(u.down>0){u.down-=dt;if(u.down<=0){u.down=-1;u.lock=null;u.aggro=false;u.moveLane=false}}continue}
-    const tx=u.moveLane?(u.lane?295:65):u.tx,ty=u.moveLane?(u.team?60:460):u.ty;
-    const d=Math.hypot(tx-u.x,ty-u.y);if(d>2){u.x+=(tx-u.x)/d*Math.min(d,T[5]*dt);u.y+=(ty-u.y)/d*Math.min(d,T[5]*dt)}
-    if(u.moveLane&&Math.abs(u.x-tx)<20)u.moveLane=false;
-    u.cool-=dt;if(u.cool>0)continue;
-    const f=R[u.t]==='制圧'?null:(u.lock&&!u.lock.down?u.lock:U.find(v=>v.team!==u.team&&!v.down&&dist(u,v)<=r&&sees(u,v)));
-    const s=P.find(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=r);
-    if(f){hurt(f,T[3]*adv(u,f),u);fx.push({a:u,x:f.x,y:f.y,l:.15,w:2,team:u.team});u.cool=.9}
-    else if(s){s.hp-=T[3]*guard(s.team,d=>dist(d,s)<90)*siegeAdv(u);if(s.hp<=0)bases[s.team]-=150;fx.push({a:u,x:s.x,y:s.y,l:.15,w:2,team:u.team});u.cool=.9}
-    else if(Math.abs(u.y-(u.team?502:18))<=r){bases[1-u.team]-=T[3]*siegeAdv(u);u.cool=.9}
-  }
-  fx=fx.filter(f=>(f.l-=dt)>0);
-  if(time<=0||bases[0]<=0||bases[1]<=0)end();
-}
-function end(){
-  over=true;const[a,b]=bases;
-  const info=!recorded?(recorded=true,recordMatch(a,b)):null;
-  $('title').textContent=(a>b?'勝利':'敗北')+' '+Math.max(0,a|0)+' - '+Math.max(0,b|0)+(info?' (+'+info.pExpGain+' EXP)':'');
-  $('ov').style.display='block';editor();
-}
-const teamCol=t=>t?'#ff6b5e':'#55b4ff';
-function draw(){
-  g.fillStyle='#071022';g.fillRect(0,0,360,520);
-  for(const p of P){g.fillStyle=p.hp>0?teamCol(p.team)+'88':'#555';g.fillRect(p.x-15,p.y-11,30,22)}
-  for(const f of fx){g.strokeStyle=teamCol(f.team);g.lineWidth=f.w;g.beginPath();g.moveTo(f.a.x,f.a.y);g.lineTo(f.x,f.y);g.stroke()}
-  for(const u of U){
-    if(u.down)continue;const T=TYPES[u.t],hc=getUnitHead(T[10]);
-    g.save();g.beginPath();g.arc(u.x,u.y,13,0,Math.PI*2);g.clip();
-    if(hc)g.drawImage(hc,u.x-13,u.y-13,26,26);else{g.fillStyle=teamCol(u.team);g.fillRect(u.x-13,u.y-13,26,26)}
-    g.restore();
-    g.strokeStyle=u.aggro?'#ffd166':teamCol(u.team);g.lineWidth=2.5;g.beginPath();g.arc(u.x,u.y,13,0,Math.PI*2);g.stroke();
-    g.fillStyle='#fff';g.font='700 9px system-ui';g.textAlign='center';g.fillText(R[u.t],u.x,u.y+23);
-  }
-}
-function loop(now){
-  if(over)return;const dt=Math.min(.05,(now-last)/1000)*.8;last=now;step(dt);draw();
-  $('my').textContent='自軍 '+Math.max(0,bases[0]|0);$('en').textContent='敵軍 '+Math.max(0,bases[1]|0);$('time').textContent='残り '+Math.max(0,Math.ceil(time))+'秒';
-  $('sp').textContent='コスト '+(cost[0]|0)+' / 25 必殺 '+(gauge[0]|0);
-  if(!over)requestAnimationFrame(loop);
-}
-$('go').onclick=start;editor();
-</script>
-</body>
-</html>
+  for(let i=0;i<count;i++) o[i]={lv
