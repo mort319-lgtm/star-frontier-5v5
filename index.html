@@ -1,14 +1,16 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.30-lucky100-gacha10
-  Updated: 2026-12-28
+  Version: v0.9.31-gacha-aura-ms-size
+  Updated: 2026-12-29
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦グラフィック＆防衛ガード枠・小拠点HPバー・役割バッジ・MS顔切り抜き）
     - 防衛の反対レーン反転フリック、索敵・ターゲット固定（射程準拠＋被弾アグロ維持＋防衛リーシュ制限）
     - 制圧の拠点有利1.5倍、破壊済み拠点すり抜け、拠点・母艦のマルチターゲット低頻度弱攻撃
     - 戦艦・拠点・MS 破壊時の爆発エフェクト＆撃破スローモーション（短縮版）後にリザルト遷移
     - MS出撃時の母艦ポッド高速射出＆到着まで完全無敵（索敵・攻撃対象外）・着弾後始動
+    - MSサイズ（S/M/L/LL）属性追加＆戦闘画面の◯サイズ連動
+    - ガチャ結果の二重枠表示（64素材:虹色オーラ, 32素材:赤, 16素材:紫）
     - 戦闘カードに編成準拠の役割カラー・MS/PL画像・必殺可能時の下部緑発光を追加
     - コスト＆必殺ゲージを小数点以下まで滑らかに増加表示、上部HUD・余白の詰め調整
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
@@ -23,7 +25,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.30)</title>
+<title>星界戦線 5対5 (v0.9.31)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -129,14 +131,8 @@ summary{font-weight:700;cursor:pointer}
 .lv-box{justify-content:space-between;font-weight:700}
 .lv-sub{font-size:11px;opacity:.85;font-weight:600}
 .money-pills{display:flex;gap:5px;flex-wrap:wrap}
-.gold-pill{
-  padding:2px 8px;border-radius:999px;background:rgba(168,90,0,.15);
-  color:var(--hot);font-weight:800;font-size:11px;
-}
-.silver-pill{
-  padding:2px 8px;border-radius:999px;background:rgba(100,116,139,.18);
-  color:var(--silver);font-weight:800;font-size:11px;
-}
+.gold-pill{padding:2px 8px;border-radius:999px;background:rgba(168,90,0,.15);color:var(--hot);font-weight:800;font-size:11px}
+.silver-pill{padding:2px 8px;border-radius:999px;background:rgba(100,116,139,.18);color:var(--silver);font-weight:800;font-size:11px}
 .acct select,.acct input,.slot-bar input{
   padding:5px 7px;border-radius:5px;border:1px solid rgba(128,128,128,.45);
   background:var(--bg);color:var(--ink);font-size:12px;
@@ -230,20 +226,13 @@ button.big{
   background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;
   border:2px solid var(--hot);display:flex;flex-direction:column;gap:4px;
 }
-.exp-box.lucky{
-  border-color:#facc15;
-  box-shadow:0 0 24px rgba(250,204,21,.55);
-  background:linear-gradient(180deg,#fffbeb 0%,var(--bg) 38%);
-}
+.exp-box.lucky{border-color:#facc15;box-shadow:0 0 24px rgba(250,204,21,.55);background:linear-gradient(180deg,#fffbeb 0%,var(--bg) 38%)}
 .hist-head,.exp-head,.gacha-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
 .hist-head h2,.gacha-head h2{margin:0;font-size:17px}
 .exp-head h2{margin:0;font-size:14px}
 .exp-banner{background:var(--panel);border-radius:6px;padding:5px 8px;border-left:4px solid var(--hot);font-weight:800;font-size:12px}
 .exp-banner.lucky{border-left-color:#eab308;background:#fef08a;color:#713f12}
-.lucky-tag{
-  display:inline-block;background:linear-gradient(90deg,#f59e0b,#eab308);color:#101828;
-  font-size:10px;font-weight:900;padding:1px 7px;border-radius:999px;margin-left:6px;
-}
+.lucky-tag{display:inline-block;background:linear-gradient(90deg,#f59e0b,#eab308);color:#101828;font-size:10px;font-weight:900;padding:1px 7px;border-radius:999px;margin-left:6px}
 .exp-sec-title{font-size:10px;font-weight:800;margin:2px 0 1px;opacity:.9}
 .exp-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .exp-row{background:var(--panel);border-radius:5px;padding:3px 6px;font-size:10px;line-height:1.25}
@@ -267,9 +256,40 @@ button.big{
 .match-actions button{padding:4px 8px;border-radius:5px;border:1px solid var(--me);background:var(--bg);color:var(--me);font-weight:700;font-size:11px;cursor:pointer}
 .gacha-actions{display:flex;gap:8px;margin:8px 0}
 .gacha-actions button{flex:1;padding:8px;border-radius:7px;border:2px solid var(--hot);background:var(--panel);color:var(--hot);font-weight:800;font-size:13px;cursor:pointer}
-.gacha-result{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:10px;font-size:11px;border-left:4px solid var(--ok);display:flex;flex-direction:column;gap:5px}
-.gacha-drops{display:flex;flex-wrap:wrap;gap:5px}
-.gacha-drop-chip{display:flex;align-items:center;gap:5px;background:var(--bg);border-radius:6px;padding:3px 6px;border:1px solid rgba(128,128,128,.28);font-weight:700}
+.gacha-result{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:10px;font-size:11px;border-left:4px solid var(--ok);display:flex;flex-direction:column;gap:6px}
+.gacha-drops{display:flex;flex-wrap:wrap;gap:7px}
+
+/* ガチャ結果：もう1段階重ねた二重枠＋レア枠オーラ */
+.gacha-drop-outer{
+  position:relative;padding:3px;border-radius:9px;
+  border:2px solid rgba(128,128,128,.45);background:rgba(128,128,128,.12);
+}
+.gacha-drop-chip{
+  display:flex;align-items:center;gap:5px;background:var(--bg);border-radius:6px;
+  padding:3px 6px;border:2px solid rgba(128,128,128,.35);font-weight:700;
+}
+.gacha-drop-outer.tier-16{
+  border-color:#a855f7;box-shadow:0 0 10px rgba(168,85,247,.55);
+}
+.gacha-drop-outer.tier-16 .gacha-drop-chip{border-color:#c084fc}
+.gacha-drop-outer.tier-32{
+  border-color:#ef4444;box-shadow:0 0 12px rgba(239,68,68,.65);
+}
+.gacha-drop-outer.tier-32 .gacha-drop-chip{border-color:#f87171}
+.gacha-drop-outer.tier-64{
+  border:none;padding:3px;
+  background:conic-gradient(from var(--aura-deg,0deg),#ff3b30,#ff9500,#ffcc00,#34c759,#00c7be,#007aff,#af52de,#ff2d55,#ff3b30);
+  box-shadow:0 0 14px rgba(255,255,255,.45),0 0 22px rgba(175,82,222,.7),0 0 28px rgba(0,199,190,.55);
+  animation:rainbowSpin 2.4s linear infinite;
+}
+.gacha-drop-outer.tier-64 .gacha-drop-chip{
+  border:2px solid #fff3b0;background:rgba(12,20,36,.92);color:#fff;
+}
+@keyframes rainbowSpin{
+  0%{filter:hue-rotate(0deg)}
+  100%{filter:hue-rotate(360deg)}
+}
+
 .gacha-drop-thumb{width:28px;height:28px;border-radius:4px;overflow:hidden;position:relative;background:rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff;flex-shrink:0}
 .gacha-drop-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0}
 .gacha-drop-thumb img.ok{opacity:1}
@@ -330,7 +350,7 @@ button.big{
 
   <details>
     <summary>遊び方</summary>
-    <p id="msg">下のカードをタップし、光っている範囲をタップすると、コストを使って出撃します。敵の小拠点を壊すと、その周りからも出撃できます。<br>共有の必殺ゲージが2以上あるとき、出撃中の機体のカードを長押しして下にドラッグすると必殺技を使います。防衛機体は長押しして左右どちらかにフリックするとコスト3で反対レーンへ移動します。<br>PLは対戦ごとに経験値で育成（MAX 100）、MSはゴールドでガチャを引き、シルバーと素材（Lv1→1材, Lv100→100材）で強化します。10%の確率で報酬100倍ラッキー（プレイヤーEXPは等倍）！</p>
+    <p id="msg">下のカードをタップし、光っている範囲をタップすると、コストを使って出撃します。敵の小拠点を壊すと、その周りからも出撃できます。<br>共有の必殺ゲージが2以上あるとき、出撃中の機体のカードを長押しして下にドラッグすると必殺技を使います。防衛機体は長押しして左右どちらかにフリックするとコスト3で反対レーンへ移動します。<br>MSにはサイズ（S/M/L/LL）があり戦闘画面の◯の大きさに反映されます。10%の確率で報酬100倍ラッキー（プレイヤーEXPは等倍）！</p>
   </details>
 
   <div class="meta-row">
@@ -394,8 +414,8 @@ button.big{
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.30-lucky100-gacha10';
-const APP_UPDATED = '2026-12-28';
+const APP_VERSION = 'v0.9.31-gacha-aura-ms-size';
+const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
   const el=document.getElementById('boot-err');
@@ -404,16 +424,18 @@ window.addEventListener('error',e=>{
 
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
 
+// [名称, コスト, HP, 遠攻, 射程, 機動, 近攻, 必殺, 接近フラグ, サイズ(S/M/L/LL)]
 const MS=[
-  ['遠距離・低',1,50,13,6,95,30,55,0],
-  ['遠距離・高',4,90,22,9,120,32,100,0],
-  ['近距離・低',1,75,8,15,55,36,60,1],
-  ['近距離・高',4,140,13,26,60,40,100,1],
-  ['高機動・低',1,50,9,11,60,56,45,1],
-  ['高機動・高',4,90,17,18,80,68,80,0],
-  ['耐久・低',2,150,8,10,60,24,50,1],
-  ['耐久・高',4,240,12,16,80,26,80,0]
+  ['遠距離・低',1,50,13,6,95,30,55,0,'M'],
+  ['遠距離・高',4,90,22,9,120,32,100,0,'L'],
+  ['近距離・低',1,75,8,15,55,36,60,1,'M'],
+  ['近距離・高',4,140,13,26,60,40,100,1,'L'],
+  ['高機動・低',1,50,9,11,60,56,45,1,'S'],
+  ['高機動・高',4,90,17,18,80,68,80,0,'S'],
+  ['耐久・低',2,150,8,10,60,24,50,1,'L'],
+  ['耐久・高',4,240,12,16,80,26,80,0,'LL']
 ];
+const SIZE_RADIUS={S:10,M:13,L:16.5,LL:20.5};
 const want=T=>T[9]?24:T[4]*.9;
 const keep=(u,f,T)=>{const d=dist(u,f)||1,w=want(T);return{x:f.x+(u.x-f.x)/d*w,y:f.y+((u.y-f.y)/d||(u.team?-1:1))*w}};
 
@@ -604,7 +626,7 @@ function getPlBonus(p,isPlayerTeam){
 }
 const stats=([m,p],isPlayerTeam=true)=>{
   const a=MS[m],b=PL[p],mb=getMsBonus(m,isPlayerTeam),pb=getPlBonus(p,isPlayerTeam);
-  return[a[0],b[0],a[2]+b[3]+mb.hp+pb.hp+mb.pHp,a[3]+b[4]+mb.far+pb.far+mb.pFar,a[5],a[6]+b[6]+mb.spd+pb.spd+mb.pSpd,a[4]+b[5]+mb.near+pb.near+mb.pNear,a[7]+mb.tune*4,a[0].split('・')[0],a[8],m,p];
+  return[a[0],b[0],a[2]+b[3]+mb.hp+pb.hp+mb.pHp,a[3]+b[4]+mb.far+pb.far+mb.pFar,a[5],a[6]+b[6]+mb.spd+pb.spd+mb.pSpd,a[4]+b[5]+mb.near+pb.near+mb.pNear,a[7]+mb.tune*4,a[0].split('・')[0],a[8],m,p,a[9]||'M'];
 };
 const price=([m,p])=>MS[m][1]+PL[p][2];
 
@@ -672,7 +694,7 @@ function editor(){
     const msOpts=(sel)=>MS.map((x,n)=>{
       const info=currentAccount.msMat?.[n]||{mat:0,tune:0};
       const own=ownedSet.has(n);
-      return'<option value="'+n+'"'+(n===sel?' selected':'')+(own?'':' disabled')+'>'+x[0]+' [Lv.'+info.tune+']'+(own?'':' (未所持)')+'</option>';
+      return'<option value="'+n+'"'+(n===sel?' selected':'')+(own?'':' disabled')+'>'+x[0]+' ['+(x[9]||'M')+'] [Lv.'+info.tune+']'+(own?'':' (未所持)')+'</option>';
     }).join('');
     const plOpts=(sel)=>PL.map((x,n)=>{
       const lv=currentAccount.plProg?.[n]?.lv||1;
@@ -704,7 +726,7 @@ function editor(){
       '<div class="abox">'+artLabel(0,d[0])+artImg(0,d[0])+'</div>'+
       '<div class="abox">'+artLabel(1,d[1])+artImg(1,d[1])+'</div>'+
       '</div><div class="sel2">'+
-      '<div class="lv-tag"><span>MS Lv.'+mb.tune+'/'+MAX_TUNE+' (素材'+mb.mat+') ／ PL Lv.'+pb.lv+'/'+MAX_LV+'</span></div>'+
+      '<div class="lv-tag"><span>サイズ:'+(a[9]||'M')+' ／ MS Lv.'+mb.tune+'/'+MAX_TUNE+' (材'+mb.mat+') ／ PL Lv.'+pb.lv+'/'+MAX_LV+'</span></div>'+
       '<select data-k="'+pick+'" data-j="0" aria-label="MS'+(pick+1)+'">'+msOpts(d[0])+'</select>'+
       '<select data-k="'+pick+'" data-j="1" aria-label="PL'+(pick+1)+'">'+plOpts(d[1])+'</select>'+
       '</div></div>'+
@@ -788,8 +810,9 @@ function renderGacha(){
   $('gacha-summary').textContent=`${currentUser}：${acc.gold}G ／ ${acc.silver}S ／ 解放MS ${acc.msOwned.length}/${MS.length}`;
   const dropsHtml=lastGachaDrops.length
     ? '<div class="gacha-drops">'+lastGachaDrops.map(d=>{
+      const tier=d.matGain>=64?'tier-64':d.matGain>=32?'tier-32':d.matGain>=16?'tier-16':'';
       const label=d.matGain<0?`強化-${Math.abs(d.matGain)}材`:`${d.isNew?'【新規】':''}+${d.matGain}材`;
-      return`<div class="gacha-drop-chip"><span class="gacha-drop-thumb">${artLabel(0,d.msId)}${artImg(0,d.msId)}</span><span>${escapeHtml(MS[d.msId][0])} ${label}</span></div>`;
+      return`<div class="gacha-drop-outer ${tier}"><div class="gacha-drop-chip"><span class="gacha-drop-thumb">${artLabel(0,d.msId)}${artImg(0,d.msId)}</span><span>${escapeHtml(MS[d.msId][0])} ${label}</span></div></div>`;
     }).join('')+'</div>'
     : '';
   $('gacha-result').innerHTML=`<div>${escapeHtml(lastGachaMessage)}</div>${dropsHtml}`;
@@ -800,7 +823,7 @@ function renderGacha(){
     const btnLabel=info.tune>=MAX_TUNE?`MAX Lv.${MAX_TUNE}`:`強化(${mCost}材/${sCost}S)`;
     return`<div class="ms-inv-card ${own?'':'locked'}">
       <div class="ms-inv-thumb">${escapeHtml(m[0])}${artImg(0,i)}</div>
-      <b>${escapeHtml(m[0])}</b>
+      <b>${escapeHtml(m[0])} [${escapeHtml(m[9]||'M')}]</b>
       <div>${own?'所持済':'未所持'} / Lv.${info.tune}</div>
       <div>素材: ${info.mat}個</div>
       <button type="button" class="g-tune-btn" data-tune="${i}" ${canTune?'':'disabled'}>${btnLabel}</button>
@@ -841,7 +864,6 @@ function recordMatch(myHp,enHp){
   const a=Math.max(0,myHp|0),b=Math.max(0,enHp|0),res=a===b?'DRAW':a>b?'WIN':'LOSE';
   const lucky=Math.random()<LUCKY_RATE;
   const mult=lucky?LUCKY_MULT:1;
-  // プレイヤー経験値はラッキー倍増に含まない
   const pExpGain=res==='WIN'?120:res==='DRAW'?70:50;
   const goldGain=(res==='WIN'?3:res==='DRAW'?2:1)*mult;
   const silverGain=(res==='WIN'?120:res==='DRAW'?80:50)*mult;
@@ -895,10 +917,7 @@ function openExpResult(expInfo){
   $('exp-body').innerHTML=pHtml+plHtml+msHtml;
   $('exp-modal').classList.add('open');
 }
-$('rematch-exp').onclick=()=>{
-  $('exp-modal').classList.remove('open');
-  start();
-};
+$('rematch-exp').onclick=()=>{$('exp-modal').classList.remove('open');start()};
 $('close-exp').onclick=()=>{$('exp-modal').classList.remove('open');$('ov').style.display='block';editor()};
 
 function openHistory(){
@@ -1185,17 +1204,19 @@ function draw(){
   for(const u of U){
     if(u.down)continue;
     const T=TYPES[u.t],s=!u.team&&u.i===sel,role=R[u.t];
-    if(u.launch){const p=Math.min(1,u.launch.t/u.launch.dur),podR=6+7*p;g.save();g.strokeStyle=teamCol(u.team);g.globalAlpha=.45;g.lineWidth=3;g.beginPath();g.moveTo(u.launch.sx,u.launch.sy);g.lineTo(u.x,u.y);g.stroke();g.globalAlpha=1;g.fillStyle='#fff3b0';g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.fill();g.strokeStyle=teamCol(u.team);g.lineWidth=2.5;g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.stroke();g.restore();continue}
+    const r=SIZE_RADIUS[T[12]]||13;
+    if(u.launch){const p=Math.min(1,u.launch.t/u.launch.dur),podR=5+r*p;g.save();g.strokeStyle=teamCol(u.team);g.globalAlpha=.45;g.lineWidth=3;g.beginPath();g.moveTo(u.launch.sx,u.launch.sy);g.lineTo(u.x,u.y);g.stroke();g.globalAlpha=1;g.fillStyle='#fff3b0';g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.fill();g.strokeStyle=teamCol(u.team);g.lineWidth=2.5;g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.stroke();g.restore();continue}
     if(s){g.strokeStyle='#ffd166';g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.arc(u.x,u.y,mainRange(u),0,7);g.moveTo(u.x,u.y);g.lineTo(u.tx,u.ty);g.stroke();g.setLineDash([])}
-    const headCanvas=getUnitHead(T[10]),r=13;
+    const headCanvas=getUnitHead(T[10]);
     g.save();g.beginPath();g.arc(u.x,u.y,r,0,Math.PI*2);g.closePath();g.fillStyle=teamCol(u.team);g.fill();
     if(headCanvas){g.clip();g.drawImage(headCanvas,u.x-r,u.y-r,r*2,r*2)}else{g.fillStyle='#071022';g.font='700 11px system-ui';g.fillText(T[0][0],u.x,u.y+4)}
     g.restore();
     g.strokeStyle=u.aggro?'#ffd166':teamCol(u.team);g.lineWidth=u.aggro?3:2.5;g.beginPath();g.arc(u.x,u.y,r,0,Math.PI*2);g.stroke();
-    const badgeW=32,badgeH=12,bx=u.x-badgeW/2,by=u.y+r+2;
+    const badgeW=34,badgeH=12,bx=u.x-badgeW/2,by=u.y+r+2;
     g.fillStyle=roleBg[role]||'#334155';g.fillRect(bx,by,badgeW,badgeH);g.strokeStyle='#071022';g.lineWidth=1;g.strokeRect(bx,by,badgeW,badgeH);
     g.font='700 9px system-ui';g.fillStyle='#fff';g.fillText(role,u.x,by+9.5);
-    g.fillStyle='rgba(0,0,0,.65)';g.fillRect(u.x-13,u.y-r-7,26,4);g.fillStyle='#7ee08a';g.fillRect(u.x-13,u.y-r-7,26*Math.max(0,u.hp)/T[2],4);
+    const barW=Math.max(24,r*2);
+    g.fillStyle='rgba(0,0,0,.65)';g.fillRect(u.x-barW/2,u.y-r-7,barW,4);g.fillStyle='#7ee08a';g.fillRect(u.x-barW/2,u.y-r-7,barW*Math.max(0,u.hp)/T[2],4);
   }
   g.restore();
 }
