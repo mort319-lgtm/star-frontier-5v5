@@ -295,23 +295,26 @@ $('deck').addEventListener('change',e=>{
   editor();
 });
 
-let U,P,bases,time,gauge,sel,over=true,fx,last,think,held=false;
+let U,P,bases,baseCool,time,gauge,sel,over=true,fx,last,think,held=false;
+const BASE_RANGE=110,BASE_INTERVAL=2.6,POST_DMG=14,MOTHERSHIP_DMG=22;
 addEventListener('pointerdown',e=>{if(e.target===cv||e.target.closest('.card'))held=true},true);
 for(const n of['pointerup','pointercancel','blur'])addEventListener(n,()=>held=false,true);
 
 function unit(t,team,i){
   const x=50+i*65,y=team?70:450;
-  return{t,team,i,x,y,tx:x,ty:y,hp:TYPES[t][2],sp:0,down:-1,cool:0,lane:i===2?(Math.random()<.5?0:1):+(i>2),lock:null};
+  return{t,team,i,x,y,tx:x,ty:y,hp:TYPES[t][2],sp:0,down:-1,cool:0,lane:i===2?(Math.random()<.5?0:1):+(i>2),lock:null,aggro:false,moveLane:false};
 }
 function start(){
   setup();cost=[10,10];U=[];
-  P=[0,1].flatMap(team=>[65,295].map(x=>({x,y:team?135:385,team,hp:300})));
+  P=[0,1].flatMap(team=>[65,295].map(x=>({x,y:team?135:385,team,hp:300,cool:0})));
   for(let i=0;i<5;i++)U.push(unit(i,0,i),unit(i+5,1,i));
-  bases=[1000,1000];time=100;held=false;gauge=[0,0];sel=-1;fx=[];think=0;over=false;
+  bases=[1000,1000];baseCool=[0,0];time=100;held=false;gauge=[0,0];sel=-1;fx=[];think=0;over=false;
   $('ov').style.display='none';last=performance.now();cards();requestAnimationFrame(loop);
 }
 const mine=i=>U.find(u=>!u.team&&u.i===i),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const band=a=>a.y>100&&a.y<420,sees=(a,b)=>!(band(a)&&band(b)&&(a.x<180)!==(b.x<180));
+const mainRange=u=>TYPES[u.t][4];
+const siegeAdv=u=>R[u.t]==='制圧'?1.5:1;
 let cost,tip='',tipEnd=0;
 const adv=(a,b)=>R[a.t]==='殲滅'&&R[b.t]==='防衛'?1.5:1;
 const guard=(team,near)=>U.some(d=>d.team===team&&!d.down&&R[d.t]==='防衛'&&near(d))?.2:1;
@@ -321,7 +324,7 @@ function deploy(u,p){
   if(u.down!==-1||cost[u.team]<C[u.t])return false;
   if(!p){const d=P.filter(b=>b.team!==u.team&&b.hp<=0);p=d.length?d[Math.random()*d.length|0]:{x:30+Math.random()*300,y:u.team?40+Math.random()*80:400+Math.random()*80}}
   if(!zone(u.team,p))return false;
-  cost[u.team]-=C[u.t];u.down=0;u.hp=TYPES[u.t][2];u.lane=p.x<180?0:1;u.lock=null;
+  cost[u.team]-=C[u.t];u.down=0;u.hp=TYPES[u.t][2];u.lane=p.x<180?0:1;u.lock=null;u.aggro=false;u.moveLane=false;
   u.x=u.tx=band(p)?(u.lane?Math.max(195,p.x):Math.min(165,p.x)):p.x;u.y=u.ty=p.y;
   return true;
 }
@@ -351,7 +354,7 @@ function cards(){
           const nextLane=+(d>0);
           if(u.lane!==nextLane){
             if(cost[0]>=3){
-              cost[0]-=3;u.lane=nextLane;u.lock=null;think=0;
+              cost[0]-=3;u.lane=nextLane;u.lock=null;u.aggro=false;u.moveLane=true;think=0;
               tip=nextLane?'右レーンへ防衛移動':'左レーンへ防衛移動';
               tipEnd=performance.now()+1500;
             }else{
@@ -370,25 +373,46 @@ function cards(){
 
 function pos(e){const r=cv.getBoundingClientRect(),s=Math.min(r.width/360,r.height/520);return{x:(e.clientX-r.left-(r.width-360*s)/2)/s,y:(e.clientY-r.top-(r.height-520*s)/2)/s}}
 cv.onpointerdown=e=>{if(over||sel<0)return;const p=pos(e);if(p.x<0||p.x>360||p.y<0||p.y>520)return;if(deploy(mine(sel),p))sel=-1};
-function hurt(v,d){v.hp-=d*(.7+Math.random()*.6);if(v.hp<=0){v.down=16;v.lock=null}}
 
-function targets(u){const by=u.team?502:18;return{f:R[u.t]==='制圧'?[]:U.filter(v=>v.team!==u.team&&!v.down&&dist(u,v)<130&&sees(u,v)),p:P.filter(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<130),m:Math.abs(u.y-by)<130,by}}
+function hurt(v,d,attacker){
+  v.hp-=d*(.7+Math.random()*.6);
+  if(v.hp<=0){
+    v.down=16;v.lock=null;v.aggro=false;v.moveLane=false;
+    return;
+  }
+  if(attacker&&attacker.team!==v.team&&!attacker.down&&R[v.t]!=='制圧'&&!v.moveLane){
+    v.lock=attacker;
+    v.aggro=true;
+  }
+}
+
+function targets(u){
+  const by=u.team?502:18,r=mainRange(u);
+  return{
+    f:R[u.t]==='制圧'?[]:U.filter(v=>v.team!==u.team&&!v.down&&dist(u,v)<=r&&sees(u,v)),
+    p:P.filter(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=r),
+    m:Math.abs(u.y-by)<=r,
+    by
+  };
+}
 const canHit=u=>{const t=targets(u);return t.f.length>0||t.p.length>0||t.m};
 function special(team,u){
   if(over||gauge[team]<2||u.down||!canHit(u))return;
   const{f,p,m,by}=targets(u),pow=TYPES[u.t][7],line=(x,y)=>fx.push({a:u,x,y,l:.5,w:6,team});
   gauge[team]-=2;
-  f.forEach(v=>{hurt(v,pow*adv(u,v));line(v.x,v.y)});
-  p.forEach(b=>{b.hp-=pow*guard(b.team,d=>dist(d,b)<90);if(b.hp<=0)bases[b.team]-=150;line(b.x,b.y)});
-  if(m){bases[1-team]-=pow*guard(1-team,d=>Math.abs(d.y-by)<90);line(u.x,by)}
+  f.forEach(v=>{hurt(v,pow*adv(u,v),u);line(v.x,v.y)});
+  p.forEach(b=>{b.hp-=pow*guard(b.team,d=>dist(d,b)<90)*siegeAdv(u);if(b.hp<=0)bases[b.team]-=150;line(b.x,b.y)});
+  if(m){bases[1-team]-=pow*guard(1-team,d=>Math.abs(d.y-by)<90)*siegeAdv(u);line(u.x,by)}
 }
 $('sp').onclick=()=>special(0,mine(sel));
 
 function validLock(u){
-  const v=u.lock;
+  const v=u.lock,r=mainRange(u);
   if(!v||v.down||v.team===u.team)return false;
+  if(u.aggro) return true;
   if(band(v)&&+(v.x>180)!==u.lane)return false;
   if(!sees(u,v))return false;
+  if(dist(u,v)>r+6)return false;
   return true;
 }
 
@@ -396,14 +420,14 @@ function ai(){
   const w=U.filter(u=>u.team&&u.down===-1);
   if(w.length)deploy(w[Math.random()*w.length|0]);
   U.filter(u=>!u.down).forEach(u=>{
-    const T=TYPES[u.t],t=u.team;
+    const T=TYPES[u.t],t=u.team,r=mainRange(u);
     if(t)special(t,u);
     if(t&&R[u.t]==='防衛'&&!(time>u.sw)){
       const n=l=>U.filter(v=>!v.team&&!v.down&&v.y<260&&+(v.x>180)===l).length;
-      if(cost[1]>=3&&n(1-u.lane)>n(u.lane)){cost[1]-=3;u.lane=1-u.lane;u.lock=null;u.sw=time-8}
+      if(cost[1]>=3&&n(1-u.lane)>n(u.lane)){cost[1]-=3;u.lane=1-u.lane;u.lock=null;u.aggro=false;u.moveLane=true;u.sw=time-8}
     }
 
-    if(!validLock(u)) u.lock=null;
+    if(!validLock(u)){u.lock=null;u.aggro=false}
 
     const p=P.find(p=>p.team!==t&&p.hp>0&&+(p.x>180)===u.lane),side=t?-1:1;
     const baseX=u.lane?(230+(u.i%2)*45):(85+(u.i%2)*45);
@@ -413,18 +437,17 @@ function ai(){
 
     if(R[u.t]==='殲滅'){
       if(!u.lock){
-        const f=U.filter(v=>v.team!==t&&!v.down&&!(band(v)&&+(v.x>180)!==u.lane)&&sees(u,v))
+        const f=U.filter(v=>v.team!==t&&!v.down&&!(band(v)&&+(v.x>180)!==u.lane)&&sees(u,v)&&dist(u,v)<=r)
                  .sort((a,b)=>dist(u,a)-dist(u,b))[0];
-        if(f) u.lock=f;
+        if(f){u.lock=f;u.aggro=false}
       }
       if(u.lock) to=keep(u,u.lock,T);
     }else if(R[u.t]==='防衛'){
       const a=P.find(b=>b.team===t&&b.hp>0&&+(b.x>180)===u.lane)||{x:u.lane?260:100,y:t?60:460};
-      if(u.lock && dist(u.lock,a)>125) u.lock=null;
       if(!u.lock){
-        const e=U.filter(v=>v.team!==t&&!v.down&&dist(v,a)<95&&sees(u,v))
+        const e=U.filter(v=>v.team!==t&&!v.down&&sees(u,v)&&dist(u,v)<=r)
                  .sort((x,y)=>dist(u,x)-dist(u,y))[0];
-        if(e) u.lock=e;
+        if(e){u.lock=e;u.aggro=false}
       }
       to=u.lock?keep(u,u.lock,T):{x:a.x,y:a.y-side*30};
     }
@@ -438,79 +461,143 @@ function step(dt){
   for(const t of[0,1])gauge[t]+=dt/.8/20;
   for(const t of[0,1])cost[t]=Math.min(25,cost[t]+dt/.8/2);
 
+  // 小拠点の遠距離マルチターゲット低頻度弱攻撃
+  for(const p of P){
+    if(p.hp<=0)continue;
+    p.cool=(p.cool||0)-dt;
+    if(p.cool>0)continue;
+    const foes=U.filter(v=>v.team!==p.team&&!v.down&&dist(p,v)<=BASE_RANGE);
+    if(foes.length){
+      p.cool=BASE_INTERVAL;
+      for(const v of foes){
+        hurt(v,POST_DMG,null);
+        fx.push({a:{x:p.x,y:p.y},x:v.x,y:v.y,l:.18,w:1.5,team:p.team});
+      }
+    }
+  }
+
+  // 母艦の遠距離マルチターゲット低頻度弱攻撃
+  for(const t of[0,1]){
+    if(bases[t]<=0)continue;
+    baseCool[t]=(baseCool[t]||0)-dt;
+    if(baseCool[t]>0)continue;
+    const mPos={x:180,y:t?12:508};
+    const foes=U.filter(v=>v.team!==t&&!v.down&&dist(mPos,v)<=BASE_RANGE);
+    if(foes.length){
+      baseCool[t]=BASE_INTERVAL;
+      for(const v of foes){
+        hurt(v,MOTHERSHIP_DMG,null);
+        fx.push({a:mPos,x:v.x,y:v.y,l:.22,w:2,team:t});
+      }
+    }
+  }
+
   for(const u of U){
-    const T=TYPES[u.t];
-    if(u.down){if(u.down>0){u.down-=dt;if(u.down<=0){u.down=-1;u.lock=null}}continue}
+    const T=TYPES[u.t],r=mainRange(u);
+    if(u.down){if(u.down>0){u.down-=dt;if(u.down<=0){u.down=-1;u.lock=null;u.aggro=false;u.moveLane=false}}continue}
 
     const lo=u.lane?195:12,hi=u.lane?348:165;
+    const homeY=u.team?60:460;
+    const laneCenterX=u.lane?295:65;
     let tx=u.tx,ty=u.ty;
 
-    const switching=band(u)&&+(u.x>180)!==u.lane;
-    if(switching){
-      const safeY=u.team?92:428;
-      const avoidX=u.x<180?Math.max(u.x,115):Math.min(u.x,245);
-      tx=avoidX;ty=safeY;
-    }else{
-      const enter=band(u)||(u.y<=100&&u.ty>100)||(u.y>=420&&u.ty<420);
-      if(enter){tx=Math.max(lo,Math.min(hi,tx));if(u.x<lo||u.x>hi)ty=u.y}
+    if(u.moveLane){
+      if(Math.abs(u.y-homeY)>24){
+        tx=u.x<180?Math.max(u.x,125):Math.min(u.x,235);
+        ty=homeY;
+      }else{
+        tx=laneCenterX;
+        ty=homeY;
+        if(Math.abs(u.x-laneCenterX)<32){
+          u.moveLane=false;
+        }
+      }
+    }else if(!u.aggro){
+      const switching=band(u)&&+(u.x>180)!==u.lane;
+      if(switching){
+        tx=u.x<180?Math.max(u.x,125):Math.min(u.x,235);
+        ty=homeY;
+      }else{
+        const enter=band(u)||(u.y<=100&&u.ty>100)||(u.y>=420&&u.ty<420);
+        if(enter){tx=Math.max(lo,Math.min(hi,tx));if(u.x<lo||u.x>hi)ty=u.y}
+      }
     }
 
-    const d=Math.hypot(tx-u.x,ty-u.y),m=Math.min(d,T[5]*dt);
-    if(d>.01){u.x+=(tx-u.x)/d*m;u.y+=(ty-u.y)/d*m}
+    const d=Math.hypot(tx-u.x,ty-u.y);
+    if(d>2.5){
+      const spd=u.moveLane?T[5]*1.2:T[5];
+      const m=Math.min(d,spd*dt);
+      u.x+=(tx-u.x)/d*m;
+      u.y+=(ty-u.y)/d*m;
+    }
     u.x=Math.max(16,Math.min(344,u.x));u.y=Math.max(24,Math.min(488,u.y));
 
     u.cool-=dt;if(u.cool>0)continue;
 
-    if(!validLock(u)) u.lock=null;
+    if(!validLock(u)){u.lock=null;u.aggro=false}
     let f=null;
     if(R[u.t]!=='制圧'){
       if(u.lock){
-        if(dist(u,u.lock)<=T[4]+12) f=u.lock;
+        if(u.aggro || dist(u,u.lock)<=r+6) f=u.lock;
       }else{
-        const near=U.filter(v=>v.team!==u.team&&!v.down&&dist(u,v)<=T[4]+12&&sees(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];
-        if(near){u.lock=near;f=near}
+        const near=U.filter(v=>v.team!==u.team&&!v.down&&dist(u,v)<=r&&sees(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];
+        if(near){u.lock=near;u.aggro=false;f=near}
       }
     }
 
     const by=u.team?502:18;
-    const s=P.find(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=T[4]+22);
+    const s=P.find(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=r);
 
     if(f){
-      hurt(f,(dist(u,f)<=36?T[6]:T[3])*adv(u,f));
+      hurt(f,(dist(u,f)<=36?T[6]:T[3])*adv(u,f),u);
       fx.push({a:u,x:f.x,y:f.y,l:.15,w:2,team:u.team});
       u.cool=Math.max(.6,Math.min(1.5,40/T[5]));
     }else if(s){
-      s.hp-=(dist(u,s)<=44?T[6]:T[3])*guard(s.team,d=>dist(d,s)<90);
+      s.hp-=(dist(u,s)<=44?T[6]:T[3])*guard(s.team,d=>dist(d,s)<90)*siegeAdv(u);
       if(s.hp<=0)bases[s.team]-=150;
       fx.push({a:u,x:s.x,y:s.y,l:.15,w:2,team:u.team});
       u.cool=Math.max(.6,Math.min(1.5,40/T[5]));
-    }else if(Math.abs(u.y-by)<=T[4]+22){
-      bases[1-u.team]-=(Math.abs(u.y-by)<=44?T[6]:T[3])*guard(1-u.team,d=>Math.abs(d.y-by)<90);
+    }else if(Math.abs(u.y-by)<=r){
+      bases[1-u.team]-=(Math.abs(u.y-by)<=44?T[6]:T[3])*guard(1-u.team,d=>Math.abs(d.y-by)<90)*siegeAdv(u);
       fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});
       u.cool=Math.max(.6,Math.min(1.5,40/T[5]));
     }
   }
 
   const A=U.filter(u=>!u.down);
-  for(let k=0;k<3;k++){
-    const S=A.map(a=>a.x>180);
-    A.forEach((a,i)=>A.slice(i+1).forEach(b=>{
-      if(!sees(a,b))return;
+  const maxPush=120*dt;
+  for(let i=0;i<A.length;i++){
+    const a=A[i];
+    for(let j=i+1;j<A.length;j++){
+      const b=A[j];
+      if(!sees(a,b))continue;
       let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
-      if(d>=21)return;if(!d){dx=d=1}
-      const m=(21-d)/2/d;a.x-=dx*m;a.y-=dy*m;b.x+=dx*m;b.y+=dy*m;
-    }));
-    A.forEach((a,i)=>{
-      for(const p of P){
-        let dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);
-        if(d>=27)continue;if(!d){dy=d=1}
-        a.x=p.x+dx/d*27;a.y=p.y+dy/d*27;
-        if((a.ty-p.y)*dy<0)a.x+=(dx>2?1:dx<-2?-1:p.x<180?1:-1)*2;
-      }
-      a.x=Math.max(16,Math.min(344,a.x));a.y=Math.max(24,Math.min(488,a.y));
-      if(band(a))a.x=S[i]?Math.max(195,a.x):Math.min(165,a.x);
-    });
+      if(d>=24)continue;
+      if(!d){dx=1;dy=0;d=1}
+      const push=Math.min(maxPush,(24-d)*0.35)/d;
+      if(!a.moveLane){a.x-=dx*push;a.y-=dy*push}
+      if(!b.moveLane){b.x+=dx*push;b.y+=dy*push}
+    }
   }
+  for(const a of A){
+    for(const p of P){
+      if(p.hp<=0)continue;
+      let dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);
+      if(d>=24)continue;
+      if(!d){dy=a.team?1:-1;dx=0;d=1}
+      const push=Math.min(maxPush,(24-d)*0.45)/d;
+      if(!a.moveLane){
+        a.x+=dx*push;
+        a.y+=dy*push;
+      }
+    }
+    a.x=Math.max(16,Math.min(344,a.x));
+    a.y=Math.max(24,Math.min(488,a.y));
+    if(band(a)&&!a.moveLane&&!a.aggro){
+      a.x=a.lane?Math.max(195,a.x):Math.min(165,a.x);
+    }
+  }
+
   fx=fx.filter(f=>(f.l-=dt)>0);
   if(time<=0||bases[0]<=0||bases[1]<=0)end();
 }
@@ -550,7 +637,7 @@ function draw(){
   for(const u of U){
     if(u.down)continue;
     const T=TYPES[u.t],s=!u.team&&u.i===sel,role=R[u.t];
-    if(s){g.strokeStyle='#ffd166';g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.arc(u.x,u.y,T[4]+12,0,7);g.moveTo(u.x,u.y);g.lineTo(u.tx,u.ty);g.stroke();g.setLineDash([])}
+    if(s){g.strokeStyle='#ffd166';g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.arc(u.x,u.y,mainRange(u),0,7);g.moveTo(u.x,u.y);g.lineTo(u.tx,u.ty);g.stroke();g.setLineDash([])}
 
     const headCanvas=getUnitHead(T[10]);
     const r=13;
@@ -568,8 +655,8 @@ function draw(){
     }
     g.restore();
 
-    g.strokeStyle=col(u.team);
-    g.lineWidth=2.5;
+    g.strokeStyle=u.aggro?'#ffd166':col(u.team);
+    g.lineWidth=u.aggro?3:2.5;
     g.beginPath();
     g.arc(u.x,u.y,r,0,Math.PI*2);
     g.stroke();
