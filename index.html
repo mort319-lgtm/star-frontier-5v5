@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.41-8area-scan
+  Version: v0.9.42-edge-range-offset
   Updated: 2026-12-29
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.41)</title>
+<title>星界戦線 5対5 (v0.9.42)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -148,7 +148,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">8エリア隣接索敵（左右対称・両陣営同一視点）。AB01基準の4レアリティ（C白 / R青 / SR紫 / SSR赤）。タイムアップは母艦＋小拠点の合計HP（1600基準）。</p></details>
+  <details><summary>遊び方</summary><p id="msg">2MSの外周半径オフセット射程＋8エリア隣接索敵。AB01基準の4レアリティ（C白 / R青 / SR紫 / SSR赤）。タイムアップは母艦＋小拠点の合計HP（1600基準）。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -185,7 +185,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.41-8area-scan';
+const APP_VERSION = 'v0.9.42-edge-range-offset';
 const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
@@ -215,42 +215,26 @@ const MS_SKILL_TEXT={none:'Lv25: 基礎安定',aoe:'Lv25: 攻撃が範囲化',su
 const SIZE_RADIUS={S:10,M:13,L:16.5,LL:20.5,BOSS_LL:30};
 const SIZE_RANK={S:1,M:2,L:3,LL:4,BOSS_LL:5};
 const rangePx=r=>24+Math.max(0,Math.min(100,r))*1.15;
+const unitRadius=u=>SIZE_RADIUS[TYPES[u.t][12]]||13;
+const edgeDist=(a,b)=>Math.max(0,dist(a,b)-unitRadius(a)-unitRadius(b));
+const edgeDistToPoint=(u,p,rOther=0)=>Math.max(0,dist(u,p)-unitRadius(u)-rOther);
 const want=T=>T[8]?24:rangePx(T[5])*.9;
-const keep=(u,f,T)=>{const d=dist(u,f)||1,w=want(T);return{x:f.x+(u.x-f.x)/d*w,y:f.y+((u.y-f.y)/d||(u.team?-1:1))*w}};
+const keep=(u,f,T)=>{const d=dist(u,f)||1,w=want(T)+unitRadius(u)+SIZE_RADIUS[T[12]]*.5;return{x:f.x+(u.x-f.x)/d*w,y:f.y+((u.y-f.y)/d||(u.team?-1:1))*w}};
 
-// 8エリア定義（自陣/敵陣 × 戦艦前/小拠点 × 左/右）
 function getAreaKey(pos,team){
-  const side=pos.x<180?'L':'R';
-  const y=pos.y;
+  const side=pos.x<180?'L':'R',y=pos.y;
   let zone;
-  if(team===0){
-    if(y>=420) zone='own_ship';
-    else if(y>=260) zone='own_post';
-    else if(y>=100) zone='enemy_post';
-    else zone='enemy_ship';
-  }else{
-    if(y<=100) zone='own_ship';
-    else if(y<=260) zone='own_post';
-    else if(y<=420) zone='enemy_post';
-    else zone='enemy_ship';
-  }
+  if(team===0){zone=y>=420?'own_ship':y>=260?'own_post':y>=100?'enemy_post':'enemy_ship'}
+  else{zone=y<=100?'own_ship':y<=260?'own_post':y<=420?'enemy_post':'enemy_ship'}
   return `${zone}_${side}`;
 }
 const AREA_SCAN_MAP={
-  own_ship_R:['own_ship_R','own_ship_L','own_post_R'],
-  own_ship_L:['own_ship_L','own_ship_R','own_post_L'],
-  own_post_R:['own_post_R','own_ship_R','enemy_post_R'],
-  own_post_L:['own_post_L','own_ship_L','enemy_post_L'],
-  enemy_post_R:['enemy_post_R','own_post_R','enemy_ship_R'],
-  enemy_post_L:['enemy_post_L','own_post_L','enemy_ship_L'],
-  enemy_ship_R:['enemy_ship_R','enemy_ship_L','enemy_post_R'],
-  enemy_ship_L:['enemy_ship_L','enemy_ship_R','enemy_post_L']
+  own_ship_R:['own_ship_R','own_ship_L','own_post_R'],own_ship_L:['own_ship_L','own_ship_R','own_post_L'],
+  own_post_R:['own_post_R','own_ship_R','enemy_post_R'],own_post_L:['own_post_L','own_ship_L','enemy_post_L'],
+  enemy_post_R:['enemy_post_R','own_post_R','enemy_ship_R'],enemy_post_L:['enemy_post_L','own_post_L','enemy_ship_L'],
+  enemy_ship_R:['enemy_ship_R','enemy_ship_L','enemy_post_R'],enemy_ship_L:['enemy_ship_L','enemy_ship_R','enemy_post_L']
 };
-function canScanArea(u,targetPos){
-  const k=getAreaKey(u,u.team);
-  const tk=getAreaKey(targetPos,u.team);
-  return (AREA_SCAN_MAP[k]||[]).includes(tk);
-}
+function canScanArea(u,targetPos){return (AREA_SCAN_MAP[getAreaKey(u,u.team)]||[]).includes(getAreaKey(targetPos,u.team))}
 
 const PL_BASE=['制圧','殲滅','防衛'].flatMap(role=>[['遠',2,110,95,45,45],['近',2,135,45,105,45],['機',1,90,65,70,125],['耐',2,220,55,55,40]].map(([n,...v])=>[n,role,...v]));
 const PL_EXTRA=[['戦術','殲滅',3,170,145,135,85],['指揮','制圧',3,190,125,105,80],['守護','防衛',3,250,70,85,65]];
@@ -562,19 +546,19 @@ function cards(){
 function pos(e){const r=cv.getBoundingClientRect(),s=Math.min(r.width/360,r.height/520);return{x:(e.clientX-r.left-(r.width-360*s)/2)/s,y:(e.clientY-r.top-(r.height-520*s)/2)/s}}
 cv.onpointerdown=e=>{if(over||ending||sel<0)return;const p=pos(e);if(p.x<0||p.x>360||p.y<0||p.y>520)return;if(deploy(mine(sel),p))sel=-1};
 
-function hurt(v,d,attacker){if(!v||v.down||v.launch)return;v.hp-=Math.round(d*DMG_SCALE*(.75+Math.random()*.5));if(v.hp<=0){v.hp=0;v.down=16;v.lock=null;v.aggro=false;v.moveLane=false;v.launch=null;spawnExplosion(v.x,v.y,v.t>=0&&SIZE_RADIUS[TYPES[v.t][12]]>=24?2.2:1,v.team);return}if(attacker&&attacker.team!==v.team&&!attacker.down&&!attacker.launch&&R[v.t]!=='制圧'&&!v.moveLane){if(R[v.t]==='防衛'&&!withinDefenseLeash(v,attacker))return;v.lock=attacker;v.aggro=true}}
+function hurt(v,d,attacker){if(!v||v.down||v.launch)return;v.hp-=Math.round(d*DMG_SCALE*(.75+Math.random()*.5));if(v.hp<=0){v.hp=0;v.down=16;v.lock=null;v.aggro=false;v.moveLane=false;v.launch=null;spawnExplosion(v.x,v.y,v.t>=0&&unitRadius(v)>=24?2.2:1,v.team);return}if(attacker&&attacker.team!==v.team&&!attacker.down&&!attacker.launch&&R[v.t]!=='制圧'&&!v.moveLane){if(R[v.t]==='防衛'&&!withinDefenseLeash(v,attacker))return;v.lock=attacker;v.aggro=true}}
 function checkPostBreak(b){if(b.hp<=0&&!b.broken){b.hp=0;b.broken=true;bases[b.team]=Math.max(0,bases[b.team]-150);spawnExplosion(b.x,b.y,1.65,b.team);triggerShake(5,.32)}}
 function triggerShipBreaks(){for(const t of[0,1]){if(bases[t]<=0&&!shipDestroyed[t]){shipDestroyed[t]=true;const sy=t?20:500;[95,145,180,215,265].forEach((sx,idx)=>setTimeout(()=>{if(over)return;spawnExplosion(sx,sy+(Math.random()-.5)*22,2.25,t);triggerShake(9,.45)},idx*80))}}}
 function targets(u){
   const by=u.team?502:18,r=mainRange(u);
   return{
-    f:R[u.t]==='制圧'?[]:U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&canScanArea(u,v)),
-    p:P.filter(p=>p.team!==u.team&&p.hp>0&&canScanArea(u,p)),
-    m:canScanArea(u,{x:180,y:by}),by
+    f:R[u.t]==='制圧'?[]:U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&canScanArea(u,v)&&edgeDist(u,v)<=r),
+    p:P.filter(p=>p.team!==u.team&&p.hp>0&&canScanArea(u,p)&&edgeDistToPoint(u,p,18)<=r),
+    m:canScanArea(u,{x:180,y:by})&&edgeDistToPoint(u,{x:180,y:by},26)<=r,by
   };
 }
 const canHit=u=>{const t=targets(u);return t.f.length>0||t.p.length>0||t.m};
-function special(team,u){if(over||ending||gauge[team]<2||u.down||u.launch||!canHit(u))return;const{f,p,m,by}=targets(u),pow=TYPES[u.t][7],line=(x,y)=>fx.push({a:u,x,y,l:.5,w:6,team});gauge[team]-=2;f.forEach(v=>{hurt(v,pow*adv(u,v),u);line(v.x,v.y)});p.forEach(b=>{b.hp=Math.max(0,b.hp-Math.round(pow*DMG_SCALE*guard(b.team,d=>dist(d,b)<90)*siegeAdv(u)));checkPostBreak(b);line(b.x,b.y)});if(m){bases[1-team]=Math.max(0,bases[1-team]-Math.round(pow*DMG_SCALE*guard(1-team,d=>Math.abs(d.y-by)<90)*siegeAdv(u)));line(u.x,by)}triggerShipBreaks()}
+function special(team,u){if(over||ending||gauge[team]<2||u.down||u.launch||!canHit(u))return;const{f,p,m,by}=targets(u),pow=TYPES[u.t][7],line=(x,y)=>fx.push({a:u,x,y,l:.5,w:6,team});gauge[team]-=2;f.forEach(v=>{hurt(v,pow*adv(u,v),u);line(v.x,v.y)});p.forEach(b=>{b.hp=Math.max(0,b.hp-Math.round(pow*DMG_SCALE*guard(b.team,d=>edgeDistToPoint(d,b,18)<90)*siegeAdv(u)));checkPostBreak(b);line(b.x,b.y)});if(m){bases[1-team]=Math.max(0,bases[1-team]-Math.round(pow*DMG_SCALE*guard(1-team,d=>Math.abs(d.y-by)<90)*siegeAdv(u)));line(u.x,by)}triggerShipBreaks()}
 function validLock(u){const v=u.lock;if(!v||v.down||v.launch||v.team===u.team)return false;if(R[u.t]==='防衛'&&!withinDefenseLeash(u,v))return false;if(u.aggro)return true;return canScanArea(u,v)}
 
 function ai(){
@@ -586,8 +570,8 @@ function ai(){
     const spreadX=(u.i-2)*18;
     const p=P.find(p=>p.team!==t&&p.hp>0&&+(p.x>180)===u.lane),side=t?-1:1,baseX=(u.lane?270:90)+spreadX;
     let to=p?{x:p.x+spreadX,y:p.y+side*(T[8]?32:r*.8)}:{x:baseX,y:T[8]?(t?485:35):(t?502-r*.8:18+r*.8)};
-    if(R[u.t]==='殲滅'){if(!u.lock){const f=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&canScanArea(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(f){u.lock=f;u.aggro=false}}if(u.lock)to=keep(u,u.lock,T)}
-    else if(R[u.t]==='防衛'){const anchor=getDefenseAnchor(u);if(!u.lock){const e=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&withinDefenseLeash(u,v)&&canScanArea(u,v)).sort((x,y)=>dist(u,x)-dist(u,y))[0];if(e){u.lock=e;u.aggro=false}}to=u.lock?clampDefenseTarget(u,keep(u,u.lock,T)):{x:anchor.x+spreadX*.5,y:anchor.y-side*22}}
+    if(R[u.t]==='殲滅'){if(!u.lock){const f=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&canScanArea(u,v)).sort((a,b)=>edgeDist(u,a)-edgeDist(u,b))[0];if(f){u.lock=f;u.aggro=false}}if(u.lock)to=keep(u,u.lock,T)}
+    else if(R[u.t]==='防衛'){const anchor=getDefenseAnchor(u);if(!u.lock){const e=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&withinDefenseLeash(u,v)&&canScanArea(u,v)).sort((x,y)=>edgeDist(u,x)-edgeDist(u,y))[0];if(e){u.lock=e;u.aggro=false}}to=u.lock?clampDefenseTarget(u,keep(u,u.lock,T)):{x:anchor.x+spreadX*.5,y:anchor.y-side*22}}
     u.tx=to.x;u.ty=to.y;
   });
 }
@@ -598,9 +582,9 @@ function step(dt){
     time-=dt;think-=dt;healTick-=dt;if(think<=0){ai();think=.25}
     const costMul=TYPES.slice(0,5).some((T,i)=>!mine(i).down&&T[16]==='cost_regen'&&T[14]>=30)?1.12:1;
     for(const t of[0,1]){gauge[t]=Math.min(5,gauge[t]+dt/.8/20);cost[t]=Math.min(25,cost[t]+(dt/.8/2)*(t===0?costMul:1))}
-    if(healTick<=0){healTick=3;for(const u of U){if(u.down||u.launch)continue;const T=TYPES[u.t];if(T[15]==='heal'&&T[13]>=25){for(const ally of U){if(ally.team===u.team&&!ally.down&&!ally.launch&&dist(u,ally)<=85)ally.hp=Math.min(TYPES[ally.t][2],ally.hp+Math.round(TYPES[ally.t][2]*.08))}fx.push({a:u,x:u.x+16,y:u.y,l:.25,w:2,team:u.team})}}}
-    for(const p of P){if(p.hp<=0)continue;p.cool=(p.cool||0)-dt;if(p.cool>0)continue;const foes=U.filter(v=>v.team!==p.team&&!v.down&&!v.launch&&dist(p,v)<=BASE_RANGE);if(foes.length){p.cool=BASE_INTERVAL;for(const v of foes){hurt(v,POST_DMG,null);fx.push({a:{x:p.x,y:p.y},x:v.x,y:v.y,l:.18,w:1.5,team:p.team})}}}
-    for(const t of[0,1]){if(bases[t]<=0)continue;baseCool[t]=(baseCool[t]||0)-dt;if(baseCool[t]>0)continue;const mPos={x:180,y:t?12:508},foes=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&dist(mPos,v)<=BASE_RANGE);if(foes.length){baseCool[t]=BASE_INTERVAL;for(const v of foes){hurt(v,MOTHERSHIP_DMG,null);fx.push({a:mPos,x:v.x,y:v.y,l:.22,w:2,team:t})}}}
+    if(healTick<=0){healTick=3;for(const u of U){if(u.down||u.launch)continue;const T=TYPES[u.t];if(T[15]==='heal'&&T[13]>=25){for(const ally of U){if(ally.team===u.team&&!ally.down&&!ally.launch&&edgeDist(u,ally)<=85)ally.hp=Math.min(TYPES[ally.t][2],ally.hp+Math.round(TYPES[ally.t][2]*.08))}fx.push({a:u,x:u.x+16,y:u.y,l:.25,w:2,team:u.team})}}}
+    for(const p of P){if(p.hp<=0)continue;p.cool=(p.cool||0)-dt;if(p.cool>0)continue;const foes=U.filter(v=>v.team!==p.team&&!v.down&&!v.launch&&edgeDistToPoint(v,p,18)<=BASE_RANGE);if(foes.length){p.cool=BASE_INTERVAL;for(const v of foes){hurt(v,POST_DMG,null);fx.push({a:{x:p.x,y:p.y},x:v.x,y:v.y,l:.18,w:1.5,team:p.team})}}}
+    for(const t of[0,1]){if(bases[t]<=0)continue;baseCool[t]=(baseCool[t]||0)-dt;if(baseCool[t]>0)continue;const mPos={x:180,y:t?12:508},foes=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&edgeDistToPoint(v,mPos,26)<=BASE_RANGE);if(foes.length){baseCool[t]=BASE_INTERVAL;for(const v of foes){hurt(v,MOTHERSHIP_DMG,null);fx.push({a:mPos,x:v.x,y:v.y,l:.22,w:2,team:t})}}}
     for(const u of U){
       const T=TYPES[u.t],r=mainRange(u),spdPx=24+T[6]*.24;
       if(u.down){if(u.down>0){const redeployMul=(!u.team&&T[16]==='redeploy_half'&&T[14]>=30)?1.8:1;u.down-=dt*redeployMul;if(u.down<=0){u.down=-1;u.lock=null;u.aggro=false;u.moveLane=false;u.launch=null}}continue}
@@ -613,15 +597,15 @@ function step(dt){
       u.x=Math.max(16,Math.min(344,u.x));u.y=Math.max(24,Math.min(488,u.y));
       if(R[u.t]==='防衛'&&!u.moveLane){const clampedPos=clampDefenseTarget(u,{x:u.x,y:u.y});u.x=clampedPos.x;u.y=clampedPos.y}
       u.cool-=dt;if(u.cool>0)continue;if(!validLock(u)){u.lock=null;u.aggro=false}
-      let f=null;if(R[u.t]!=='制圧'){if(u.lock){if(u.aggro||canScanArea(u,u.lock))f=u.lock}else{const near=U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&(R[u.t]!=='防衛'||withinDefenseLeash(u,v))&&canScanArea(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(near){u.lock=near;u.aggro=false;f=near}}}
-      const by=u.team?502:18,s=P.find(p=>p.team!==u.team&&p.hp>0&&canScanArea(u,p)&&dist(u,p)<=r),isAoe=T[15]==='aoe'&&T[13]>=25;
-      if(f&&dist(u,f)<=r){const baseD=(dist(u,f)<=38?T[4]:T[3])*adv(u,f);hurt(f,baseD,u);if(isAoe)for(const sub of U)if(sub!==f&&sub.team!==u.team&&!sub.down&&!sub.launch&&dist(f,sub)<=56)hurt(sub,baseD*.55,u);fx.push({a:u,x:f.x,y:f.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
-      else if(s){const baseD=(dist(u,s)<=46?T[4]:T[3])*guard(s.team,d=>dist(d,s)<90)*siegeAdv(u);s.hp=Math.max(0,s.hp-Math.round(baseD*DMG_SCALE));checkPostBreak(s);if(isAoe)for(const sub of U)if(sub.team!==u.team&&!sub.down&&!sub.launch&&dist(s,sub)<=56)hurt(sub,baseD*.45,u);fx.push({a:u,x:s.x,y:s.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
-      else if(canScanArea(u,{x:180,y:by})&&Math.abs(u.y-by)<=r){bases[1-u.team]=Math.max(0,bases[1-u.team]-Math.round((Math.abs(u.y-by)<=46?T[4]:T[3])*DMG_SCALE*guard(1-u.team,d=>Math.abs(d.y-by)<90)*siegeAdv(u)));triggerShipBreaks();fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
+      let f=null;if(R[u.t]!=='制圧'){if(u.lock){if(u.aggro||canScanArea(u,u.lock))f=u.lock}else{const near=U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&(R[u.t]!=='防衛'||withinDefenseLeash(u,v))&&canScanArea(u,v)).sort((a,b)=>edgeDist(u,a)-edgeDist(u,b))[0];if(near){u.lock=near;u.aggro=false;f=near}}}
+      const by=u.team?502:18,s=P.find(p=>p.team!==u.team&&p.hp>0&&canScanArea(u,p)&&edgeDistToPoint(u,p,18)<=r),isAoe=T[15]==='aoe'&&T[13]>=25;
+      if(f&&edgeDist(u,f)<=r){const baseD=(edgeDist(u,f)<=38?T[4]:T[3])*adv(u,f);hurt(f,baseD,u);if(isAoe)for(const sub of U)if(sub!==f&&sub.team!==u.team&&!sub.down&&!sub.launch&&edgeDist(f,sub)<=56)hurt(sub,baseD*.55,u);fx.push({a:u,x:f.x,y:f.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
+      else if(s){const baseD=(edgeDistToPoint(u,s,18)<=46?T[4]:T[3])*guard(s.team,d=>edgeDistToPoint(d,s,18)<90)*siegeAdv(u);s.hp=Math.max(0,s.hp-Math.round(baseD*DMG_SCALE));checkPostBreak(s);if(isAoe)for(const sub of U)if(sub.team!==u.team&&!sub.down&&!sub.launch&&edgeDistToPoint(sub,s,18)<=56)hurt(sub,baseD*.45,u);fx.push({a:u,x:s.x,y:s.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
+      else if(canScanArea(u,{x:180,y:by})&&edgeDistToPoint(u,{x:180,y:by},26)<=r){bases[1-u.team]=Math.max(0,bases[1-u.team]-Math.round((edgeDistToPoint(u,{x:180,y:by},26)<=46?T[4]:T[3])*DMG_SCALE*guard(1-u.team,d=>Math.abs(d.y-by)<90)*siegeAdv(u)));triggerShipBreaks();fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
     }
     const A=U.filter(u=>!u.down&&!u.launch),maxPush=220*dt;
-    for(let i=0;i<A.length;i++){const a=A[i],rA=SIZE_RADIUS[TYPES[a.t][12]]||13;for(let j=i+1;j<A.length;j++){const b=A[j],rB=SIZE_RADIUS[TYPES[b.t][12]]||13;if(!sees(a,b))continue;const minGap=rA+rB+8;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=minGap)continue;if(!d){dx=1;dy=0;d=1}const push=Math.min(maxPush,(minGap-d)*.55)/d;if(!a.moveLane){a.x-=dx*push;a.y-=dy*push}if(!b.moveLane){b.x+=dx*push;b.y+=dy*push}}}
-    for(const a of A){const rA=SIZE_RADIUS[TYPES[a.t][12]]||13;for(const p of P){if(p.hp<=0)continue;const minGap=rA+20;let dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);if(d>=minGap)continue;if(!d){dy=a.team?1:-1;dx=0;d=1}const push=Math.min(maxPush,(minGap-d)*.5)/d;if(!a.moveLane){a.x+=dx*push;a.y+=dy*push}}a.x=Math.max(16,Math.min(344,a.x));a.y=Math.max(24,Math.min(488,a.y));if(band(a)&&!a.moveLane&&!a.aggro)a.x=a.lane?Math.max(195,a.x):Math.min(165,a.x)}
+    for(let i=0;i<A.length;i++){const a=A[i],rA=unitRadius(a);for(let j=i+1;j<A.length;j++){const b=A[j],rB=unitRadius(b);if(!sees(a,b))continue;const minGap=rA+rB+8;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=minGap)continue;if(!d){dx=1;dy=0;d=1}const push=Math.min(maxPush,(minGap-d)*.55)/d;if(!a.moveLane){a.x-=dx*push;a.y-=dy*push}if(!b.moveLane){b.x+=dx*push;b.y+=dy*push}}}
+    for(const a of A){const rA=unitRadius(a);for(const p of P){if(p.hp<=0)continue;const minGap=rA+20;let dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);if(d>=minGap)continue;if(!d){dy=a.team?1:-1;dx=0;d=1}const push=Math.min(maxPush,(minGap-d)*.5)/d;if(!a.moveLane){a.x+=dx*push;a.y+=dy*push}}a.x=Math.max(16,Math.min(344,a.x));a.y=Math.max(24,Math.min(488,a.y));if(band(a)&&!a.moveLane&&!a.aggro)a.x=a.lane?Math.max(195,a.x):Math.min(165,a.x)}
   }
   fx=fx.filter(f=>(f.l-=dt)>0);
   for(const ex of explosions){ex.l-=dt;const prog=1-Math.max(0,ex.l)/ex.maxL;ex.r=6+(ex.maxR-6)*(1-Math.pow(1-prog,2.2));for(const sp of ex.sparks){sp.l-=dt;sp.x+=sp.vx*dt;sp.y+=sp.vy*dt;sp.vx*=Math.pow(.25,dt);sp.vy*=Math.pow(.25,dt)}}
@@ -678,7 +662,7 @@ function draw(){
   for(const ex of explosions){const alpha=Math.max(0,ex.l/ex.maxL);g.save();g.globalAlpha=alpha;g.fillStyle='#fff3b0';g.beginPath();g.arc(ex.x,ex.y,ex.r*.42,0,Math.PI*2);g.fill();g.strokeStyle=ex.team?'#ff9f1c':'#72efdd';g.lineWidth=Math.max(1.5,4*alpha);g.beginPath();g.arc(ex.x,ex.y,ex.r,0,Math.PI*2);g.stroke();for(const sp of ex.sparks){if(sp.l<=0)continue;g.globalAlpha=Math.max(0,sp.l/.65);g.fillStyle='#ffd166';g.beginPath();g.arc(sp.x,sp.y,sp.r,0,Math.PI*2);g.fill()}g.restore()}
   g.textAlign='center';
   for(const u of U){
-    if(u.down)continue;const T=TYPES[u.t],s=!u.team&&u.i===sel,role=R[u.t],r=SIZE_RADIUS[T[12]]||13;
+    if(u.down)continue;const T=TYPES[u.t],s=!u.team&&u.i===sel,role=R[u.t],r=unitRadius(u);
     if(u.launch){const p=Math.min(1,u.launch.t/u.launch.dur),podR=5+r*p;g.save();g.strokeStyle=teamCol(u.team);g.globalAlpha=.45;g.lineWidth=3;g.beginPath();g.moveTo(u.launch.sx,u.launch.sy);g.lineTo(u.x,u.y);g.stroke();g.globalAlpha=1;g.fillStyle='#fff3b0';g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.fill();g.strokeStyle=teamCol(u.team);g.lineWidth=2.5;g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.stroke();g.restore();continue}
     if(s){g.strokeStyle='#ffd166';g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.arc(u.x,u.y,mainRange(u),0,7);g.moveTo(u.x,u.y);g.lineTo(u.tx,u.ty);g.stroke();g.setLineDash([])}
     const headCanvas=getUnitHead(T[10]);g.save();g.beginPath();g.arc(u.x,u.y,r,0,Math.PI*2);g.closePath();g.fillStyle=teamCol(u.team);g.fill();if(headCanvas){g.clip();g.drawImage(headCanvas,u.x-r,u.y-r,r*2,r*2)}else{g.fillStyle='#071022';g.font='700 11px system-ui';g.fillText(T[0][0],u.x,u.y+4)}g.restore();
