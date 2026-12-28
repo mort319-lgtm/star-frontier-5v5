@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.34-ms-schema-fix
+  Version: v0.9.35-ab-scale-range100
   Updated: 2026-12-29
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.34)</title>
+<title>星界戦線 5対5 (v0.9.35)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -135,7 +135,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">タイムアップは母艦＋小拠点の合計HP（1600基準）で判定します。MS強化・PL育成はMAXで基礎の2倍（MS上限1000 / PL上限500）。10%で報酬100倍ラッキー（プレイヤーEXPは等倍）。</p></details>
+  <details><summary>遊び方</summary><p id="msg">射程は0〜100段階調整。タイムアップは母艦＋小拠点の合計HP（1600基準）。MS強化・PL育成はMAXで基礎の2倍（MS上限1000 / PL上限500）。10%で報酬100倍ラッキー（プレイヤーEXPは等倍）。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -172,7 +172,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.34-ms-schema-fix';
+const APP_VERSION = 'v0.9.35-ab-scale-range100';
 const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
@@ -182,31 +182,32 @@ window.addEventListener('error',e=>{
 
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
 
-// MS定義: [名称(0), コスト(1), HP(2), 遠攻(3), 近攻(4), 射程(5), 機動(6), 必殺(7), 接近フラグ(8), サイズ(9), レア(10), スキル(11)]
+// MS定義: [名称(0), コスト(1), HP(2), 遠攻(3), 近攻(4), 射程0-100(5), 機動(6), 必殺(7), 接近フラグ(8), サイズ(9), レア(10), スキル(11)]
 const MS=[
-  ['遠距離・低',1,160,42,18,110,58,85,0,'M','R','none'],
-  ['遠距離・高',4,280,74,28,138,64,140,0,'L','R','aoe'],
-  ['近距離・低',1,210,24,46,56,74,90,1,'M','R','none'],
-  ['近距離・高',4,360,36,78,62,82,145,1,'L','R','aoe'],
-  ['高機動・低',1,165,28,36,64,118,80,1,'S','R','none'],
-  ['高機動・高',4,270,54,58,86,142,125,0,'S','R','siege'],
-  ['耐久・低',2,390,22,32,60,52,85,1,'L','R','none'],
-  ['耐久・高',4,500,34,48,82,58,125,0,'L','R','heal'],
-  ['支援型・中',3,340,56,34,104,88,120,0,'M','SR','heal'],
-  ['強襲型・中',3,330,68,76,72,116,135,1,'M','SR','summon'],
-  ['砲撃型・中',3,380,96,36,126,72,155,0,'L','SR','aoe'],
-  ['蒼穹SSR',5,460,115,72,118,128,185,0,'L','SSR','heal'],
-  ['紅蓮SSR',5,480,82,128,74,136,205,1,'L','SSR','summon'],
-  ['巨神要塞LL',8,980,140,120,134,66,260,0,'BOSS_LL','SSR','aoe']
+  ['遠距離・低',1,240,260,90,72,110,85,0,'M','R','none'],
+  ['遠距離・高',4,390,450,160,92,150,140,0,'L','R','aoe'],
+  ['近距離・低',1,280,110,270,26,125,90,1,'M','R','none'],
+  ['近距離・高',4,450,180,430,30,145,145,1,'L','R','aoe'],
+  ['高機動・低',1,220,140,210,32,190,80,1,'S','R','none'],
+  ['高機動・高',4,340,290,320,48,235,125,0,'S','R','siege'],
+  ['耐久・低',2,490,110,170,28,95,85,1,'L','R','none'],
+  ['耐久・高',4,500,190,260,44,110,125,0,'L','R','heal'],
+  ['支援型・中',3,410,320,180,68,155,120,0,'M','SR','heal'],
+  ['強襲型・中',3,400,280,380,36,195,135,1,'M','SR','summon'],
+  ['砲撃型・中',3,430,480,170,86,125,155,0,'L','SR','aoe'],
+  ['蒼穹SSR',5,495,495,310,82,210,185,0,'L','SSR','heal'],
+  ['紅蓮SSR',5,500,320,500,38,245,205,1,'L','SSR','summon'],
+  ['巨神要塞LL',8,1000,520,420,90,120,260,0,'BOSS_LL','SSR','aoe']
 ];
 const MS_SKILL_TEXT={none:'Lv25: 基礎安定',aoe:'Lv25: 攻撃が範囲化',summon:'Lv25: 出撃時 殲滅機召喚',heal:'Lv25: 周辺味方MS定期回復',siege:'Lv25: 拠点ダメージ+30%'};
 const SIZE_RADIUS={S:10,M:13,L:16.5,LL:20.5,BOSS_LL:30};
 const SIZE_RANK={S:1,M:2,L:3,LL:4,BOSS_LL:5};
-const want=T=>T[8]?24:T[5]*.9;
+const rangePx=r=>24+Math.max(0,Math.min(100,r))*1.15;
+const want=T=>T[8]?24:rangePx(T[5])*.9;
 const keep=(u,f,T)=>{const d=dist(u,f)||1,w=want(T);return{x:f.x+(u.x-f.x)/d*w,y:f.y+((u.y-f.y)/d||(u.team?-1:1))*w}};
 
-const PL_BASE=['制圧','殲滅','防衛'].flatMap(role=>[['遠',2,90,22,12,18],['近',2,115,12,26,18],['機',1,75,16,18,38],['耐',2,190,14,14,14]].map(([n,...v])=>[n,role,...v]));
-const PL_EXTRA=[['戦術','殲滅',3,150,34,32,28],['指揮','制圧',3,170,28,24,26],['守護','防衛',3,230,18,22,22]];
+const PL_BASE=['制圧','殲滅','防衛'].flatMap(role=>[['遠',2,110,95,45,45],['近',2,135,45,105,45],['機',1,90,65,70,125],['耐',2,220,55,55,40]].map(([n,...v])=>[n,role,...v]));
+const PL_EXTRA=[['戦術','殲滅',3,170,145,135,85],['指揮','制圧',3,190,125,105,80],['守護','防衛',3,250,70,85,65]];
 const PL=PL_BASE.concat(PL_EXTRA).map((row,idx)=>[...row,['l_boost','redeploy_half','cost_regen','sp_boost'][idx%4]]);
 const PL_SKILL_TEXT={l_boost:'Lv30: L/LL搭乗時 最終ステ+10%',redeploy_half:'Lv30: 再出撃時間 半減',cost_regen:'Lv30: コスト回復+12%',sp_boost:'Lv30: 必殺威力+15%'};
 
@@ -237,7 +238,7 @@ const STORY_STAGES=[
   {name:'第5話：巨神要塞決戦',enemyLv:40,enemyTune:38,deck:[[13,11],[12,5],[11,0],[10,3],[8,10]]}
 ];
 
-const MAX_LV=100, MAX_TUNE=100, LUCKY_RATE=0.10, LUCKY_MULT=100, DMG_SCALE=0.22;
+const MAX_LV=100, MAX_TUNE=100, LUCKY_RATE=0.10, LUCKY_MULT=100, DMG_SCALE=0.068;
 const tuneMatCost=tune=>tune+1;
 const tuneSilverCost=tune=>60+tune*35;
 const reqExpForLevel=lv=>100+(lv-1)*45;
@@ -307,13 +308,12 @@ function getMsBonus(m,isPlayerTeam,overrideTune){
   const near=scaleTo2x(a[4],tune+1,MAX_TUNE,1000)-a[4];
   const spd=scaleTo2x(a[6],tune+1,MAX_TUNE,1000)-a[6];
   const pLvDiff=isPlayerTeam?Math.max(0,(currentAccount.playerLv||1)-1):0;
-  return{tune,mat,hp,far,near,spd,pHp:Math.min(120,Math.round(pLvDiff*1.2)),pFar:Math.min(15,Math.round(pLvDiff*.15)),pNear:Math.min(15,Math.round(pLvDiff*.15)),pSpd:Math.min(12,Math.round(pLvDiff*.12))};
+  return{tune,mat,hp,far,near,spd,pHp:Math.min(120,Math.round(pLvDiff*1.2)),pFar:Math.min(35,Math.round(pLvDiff*.35)),pNear:Math.min(35,Math.round(pLvDiff*.35)),pSpd:Math.min(25,Math.round(pLvDiff*.25))};
 }
 function getPlBonus(p,isPlayerTeam,overrideLv){
   const b=PL[p],lv=overrideLv!==undefined?overrideLv:(isPlayerTeam?(currentAccount.plProg?.[p]?.lv||1):1);
   return{lv,hp:scaleTo2x(b[3],lv,MAX_LV,500)-b[3],far:scaleTo2x(b[4],lv,MAX_LV,500)-b[4],near:scaleTo2x(b[5],lv,MAX_LV,500)-b[5],spd:scaleTo2x(b[6],lv,MAX_LV,500)-b[6]};
 }
-// TYPES: [MS名(0), PL名(1), HP(2), 遠攻(3), 近攻(4), 射程(5), 機動(6), 必殺(7), 短縮名(8), 接近フラグ(9), msId(10), plId(11), サイズ(12), msTune(13), plLv(14), msSkill(15), plSkill(16)]
 const stats=([m,p],isPlayerTeam=true,meta=null)=>{
   const a=MS[m],b=PL[p],mb=getMsBonus(m,isPlayerTeam,meta?.msTune),pb=getPlBonus(p,isPlayerTeam,meta?.plLv),size=a[9]||'M';
   let hp=a[2]+b[3]+mb.hp+pb.hp+mb.pHp,far=a[3]+b[4]+mb.far+pb.far+mb.pFar,near=a[4]+b[5]+mb.near+pb.near+mb.pNear,spd=a[6]+b[6]+mb.spd+pb.spd+mb.pSpd,pow=a[7]+Math.round(mb.tune*.5);
@@ -353,12 +353,12 @@ function editor(){
     const msOpts=(sel)=>MS.map((x,n)=>{if(x[9]==='BOSS_LL'&&!ownedSet.has(n))return'';const info=currentAccount.msMat?.[n]||{mat:0,tune:0};const own=ownedSet.has(n);return'<option value="'+n+'"'+(n===sel?' selected':'')+(own?'':' disabled')+'>['+(x[10]||'R')+'] '+x[0]+' ['+(x[9]||'M')+'] [Lv.'+info.tune+']'+(own?'':' (未所持)')+'</option>'}).join('');
     const plOpts=(sel)=>PL.map((x,n)=>{const lv=currentAccount.plProg?.[n]?.lv||1;return'<option value="'+n+'"'+(n===sel?' selected':'')+'>'+x[1]+'・'+x[0]+' (Lv.'+lv+')</option>'}).join('');
     const tabs='<div class="tabs">'+deck.map((d,k)=>'<button type="button" data-s="'+k+'" class="'+(k===pick?'on':'')+'" style="--role:'+roleCol[PL[d[1]][1]]+'"><span class="thumb">'+artLabel(0,d[0])+artImg(0,d[0])+'</span><span class="thumb">'+artLabel(1,d[1])+artImg(1,d[1])+'</span><small>'+PL[d[1]][1]+' '+price(d)+'</small></button>').join('')+'</div>';
-    const d=deck[pick],a=MS[d[0]],b=PL[d[1]],T=stats(d,true),far='遠:'+Math.round(T[5]/25),mb=getMsBonus(d[0],true),pb=getPlBonus(d[1],true);
+    const d=deck[pick],a=MS[d[0]],b=PL[d[1]],T=stats(d,true),mb=getMsBonus(d[0],true),pb=getPlBonus(d[1],true);
     const stackBar5=(label,msBase,plBase,msTuneAdd,plLvAdd,pLvAdd,max,hue,sat)=>{
       const total=msBase+plBase+msTuneAdd+plLvAdd+pLvAdd,pct=v=>Math.max(0,Math.min(100,v/max*100));
       return'<div><div class="nums">'+label+'<small>'+msBase+'+'+plBase+'+'+msTuneAdd+'+'+plLvAdd+'+'+pLvAdd+'</small><b>'+total+'</b></div><div class="stack-bar"><span style="width:'+pct(msBase)+'%;background:hsl('+hue+' '+sat+'% 38%)"></span><span style="width:'+pct(plBase)+'%;background:hsl('+hue+' '+sat+'% 50%)"></span><span style="width:'+pct(msTuneAdd)+'%;background:hsl('+hue+' '+sat+'% 62%)"></span><span style="width:'+pct(plLvAdd)+'%;background:hsl('+hue+' '+sat+'% 74%)"></span><span style="width:'+pct(pLvAdd)+'%;background:hsl('+hue+' '+sat+'% 86%)"></span></div></div>';
     };
-    const detail='<section style="--role:'+roleCol[b[1]]+'"><div class="head"><div class="art"><div class="abox">'+artLabel(0,d[0])+artImg(0,d[0])+'</div><div class="abox">'+artLabel(1,d[1])+artImg(1,d[1])+'</div></div><div class="sel2"><div class="lv-tag"><span>'+(a[10]||'R')+' / サイズ:'+(a[9]||'M')+' ／ MS Lv.'+mb.tune+'/'+MAX_TUNE+' ／ PL Lv.'+pb.lv+'/'+MAX_LV+'</span></div><select data-k="'+pick+'" data-j="0" aria-label="MS'+(pick+1)+'">'+msOpts(d[0])+'</select><select data-k="'+pick+'" data-j="1" aria-label="PL'+(pick+1)+'">'+plOpts(d[1])+'</select></div></div><div class="type"><b>'+b[1]+'</b><span>コスト <b>'+price(d)+'</b>（'+a[1]+'+'+b[2]+'）</span><span>'+(T[9]?'主 近:1／副 '+far:'主 '+far+'／副 近:1')+'</span><span>必殺 '+T[7]+'</span></div><div class="stats">'+stackBar5('機動力',a[6],b[6],mb.spd,pb.spd,mb.pSpd,320,186,68)+stackBar5('HP',a[2],b[3],mb.hp,pb.hp,mb.pHp,1800,302,72)+stackBar5('遠距離',a[3],b[4],mb.far,pb.far,mb.pFar,280,172,58)+stackBar5('近距離',a[4],b[5],mb.near,pb.near,mb.pNear,320,220,90)+'</div><div class="skill-note">MS: '+escapeHtml(MS_SKILL_TEXT[a[11]||'none'])+' ／ PL: '+escapeHtml(PL_SKILL_TEXT[b[7]||'l_boost'])+'</div></section>';
+    const detail='<section style="--role:'+roleCol[b[1]]+'"><div class="head"><div class="art"><div class="abox">'+artLabel(0,d[0])+artImg(0,d[0])+'</div><div class="abox">'+artLabel(1,d[1])+artImg(1,d[1])+'</div></div><div class="sel2"><div class="lv-tag"><span>'+(a[10]||'R')+' / サイズ:'+(a[9]||'M')+' ／ MS Lv.'+mb.tune+'/'+MAX_TUNE+' ／ PL Lv.'+pb.lv+'/'+MAX_LV+'</span></div><select data-k="'+pick+'" data-j="0" aria-label="MS'+(pick+1)+'">'+msOpts(d[0])+'</select><select data-k="'+pick+'" data-j="1" aria-label="PL'+(pick+1)+'">'+plOpts(d[1])+'</select></div></div><div class="type"><b>'+b[1]+'</b><span>コスト <b>'+price(d)+'</b>（'+a[1]+'+'+b[2]+'）</span><span>射程 '+T[5]+'/100</span><span>必殺 '+T[7]+'</span></div><div class="stats">'+stackBar5('機動力',a[6],b[6],mb.spd,pb.spd,mb.pSpd,500,186,68)+stackBar5('HP',a[2],b[3],mb.hp,pb.hp,mb.pHp,1800,302,72)+stackBar5('遠距離',a[3],b[4],mb.far,pb.far,mb.pFar,1200,172,58)+stackBar5('近距離',a[4],b[5],mb.near,pb.near,mb.pNear,1200,220,90)+'</div><div class="skill-note">MS: '+escapeHtml(MS_SKILL_TEXT[a[11]||'none'])+' ／ PL: '+escapeHtml(PL_SKILL_TEXT[b[7]||'l_boost'])+'</div></section>';
     box.innerHTML=tabs+detail;$('total').textContent='総コスト '+deck.reduce((n,x)=>n+price(x),0);
   }catch(e){$('err').textContent='編成描画エラー: '+(e&&e.message?e.message:e)}
 }
@@ -428,8 +428,7 @@ function openHistory(){
   $('hist-list').innerHTML=ms.length?ms.map((m,idx)=>{const cls=m.res==='WIN'?'badge-win':m.res==='LOSE'?'badge-lose':'badge-draw',label=m.res==='WIN'?'勝利':m.res==='LOSE'?'敗北':'引き分け',luckyTag=m.lucky?'<span class="lucky-tag">100x</span>':'',modeTag=m.mode==='story'?'[ストーリー]':'[ランダム]';const units=Array.isArray(m.enemyUnits)&&m.enemyUnits.length===5?m.enemyUnits:(m.enemyDeck||[]).map(([msId,plId])=>({ms:msId,pl:plId,msTune:1,plLv:1}));const lines=units.map((u,i)=>`<div>#${i+1} ${escapeHtml((PL[u.pl]||PL[0])[1])} / ${escapeHtml((MS[u.ms]||MS[0])[0])}(Lv.${u.msTune||0}) + ${escapeHtml((PL[u.pl]||PL[0])[1]+'・'+(PL[u.pl]||PL[0])[0])}(Lv.${u.plLv||1}) (C${price([u.ms||0,u.pl||0])})</div>`).join('');return`<div class="match-card"><div class="match-top"><span class="${cls}">${modeTag} ${label} ${m.myHp} - ${m.enHp} (+${m.goldGain||0}G / +${m.silverGain||0}S)${luckyTag}</span><span>${escapeHtml(m.at||'')}</span></div><div class="match-sub">相手プレイヤー Lv.${m.enemyPlayerLv||1}</div><div class="enemy-list"><b>相手デッキ：</b>${lines}</div><div class="match-actions"><button type="button" data-copy="${idx}">この相手デッキを現在スロットに反映</button></div></div>`}).join(''):'<p style="font-size:12px">まだ対戦履歴がありません。1戦終えると記録されます。</p>';
   $('hist-modal').classList.add('open');
 }
-$('open-hist').onclick=openHistory;$('close-hist').onclick=()=>$('hist-modal').classList.remove('open');$('hist-modal').onclick=e=>{if(e.target===$('hist-modal'))$('hist-modal').classList.remove('open')};
-$('hist-list').onclick=e=>{const btn=e.target.closest('[data-copy]');if(!btn)return;const target=normalizeAccount(loadAccounts()[currentUser]).matches?.[+btn.getAttribute('data-copy')];if(!target||!validDeck(target.enemyDeck))return;deck=cloneDeck(target.enemyDeck);persistCurrentDeck();pick=0;editor();$('hist-modal').classList.remove('open')};
+$('open-hist').onclick=openHistory;$('close-hist').onclick=()=>$('hist-modal').classList.remove('open');$('hist-modal').onclick=e=>{if(e.target===$('hist-modal'))$('hist-modal').classList.remove('open')};$('hist-list').onclick=e=>{const btn=e.target.closest('[data-copy]');if(!btn)return;const target=normalizeAccount(loadAccounts()[currentUser]).matches?.[+btn.getAttribute('data-copy')];if(!target||!validDeck(target.enemyDeck))return;deck=cloneDeck(target.enemyDeck);persistCurrentDeck();pick=0;editor();$('hist-modal').classList.remove('open')};
 $('deck').addEventListener('click',e=>{const t=e.target.closest('[data-s]');if(t){pick=+t.getAttribute('data-s');editor()}});$('deck').addEventListener('change',e=>{const q=e.target;if(!q.matches('select[data-k]'))return;const k=+q.getAttribute('data-k'),j=+q.getAttribute('data-j'),v=+q.value,d=deck[k];const other=deck.find(x=>x[j]===v);if(other)other[j]=d[j];d[j]=v;persistCurrentDeck();editor()});
 
 let U,P,bases,baseCool,time,gauge,sel,over=true,ending=false,endTimer=0,slowMo=1,fx,explosions,shakeTime,shakeMag,last,think,held=false,recorded=false,shipDestroyed=[false,false],healTick=0;
@@ -444,7 +443,7 @@ function unit(t,team,i){const x=50+i*65,y=team?70:450;return{t,team,i,x,y,tx:x,t
 function start(){setup();cost=[10,10];U=[];P=[0,1].flatMap(team=>[65,295].map(x=>({x,y:team?135:385,team,hp:300,cool:0,broken:false})));for(let i=0;i<5;i++)U.push(unit(i,0,i),unit(i+5,1,i));bases=[1000,1000];baseCool=[0,0];shipDestroyed=[false,false];time=100;held=false;gauge=[0,0];sel=-1;fx=[];explosions=[];shakeTime=0;shakeMag=0;think=0;healTick=0;over=false;ending=false;endTimer=0;slowMo=1;recorded=false;$('exp-modal').classList.remove('open');$('ov').style.display='none';last=performance.now();cards();requestAnimationFrame(loop)}
 const mine=i=>U.find(u=>!u.team&&u.i===i),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const band=a=>a.y>100&&a.y<420,sees=(a,b)=>!(band(a)&&band(b)&&(a.x<180)!==(b.x<180));
-const mainRange=u=>TYPES[u.t][5];
+const mainRange=u=>rangePx(TYPES[u.t][5]);
 const siegeAdv=u=>(R[u.t]==='制圧'?1.5:1)*(TYPES[u.t][15]==='siege'&&TYPES[u.t][13]>=25?1.3:1);
 let cost,tip='',tipEnd=0;
 const adv=(a,b)=>R[a.t]==='殲滅'&&R[b.t]==='防衛'?1.5:1;
@@ -493,7 +492,7 @@ function ai(){
     if(t&&R[u.t]==='防衛'&&!(time>u.sw)){const n=l=>U.filter(v=>!v.team&&!v.down&&!v.launch&&v.y<260&&+(v.x>180)===l).length;if(cost[1]>=3&&n(1-u.lane)>n(u.lane)){cost[1]-=3;u.lane=1-u.lane;u.lock=null;u.aggro=false;u.moveLane=true;u.sw=time-8}}
     if(!validLock(u)){u.lock=null;u.aggro=false}
     const p=P.find(p=>p.team!==t&&p.hp>0&&+(p.x>180)===u.lane),side=t?-1:1,baseX=u.lane?(230+(u.i%2)*45):(85+(u.i%2)*45);
-    let to=p?{x:p.x+(u.i%2?14:-14),y:p.y+side*(T[9]?30:T[5]*.8)}:{x:baseX,y:T[9]?(t?485:35):(t?502-T[5]*.8:18+T[5]*.8)};
+    let to=p?{x:p.x+(u.i%2?14:-14),y:p.y+side*(T[8]?30:r*.8)}:{x:baseX,y:T[8]?(t?485:35):(t?502-r*.8:18+r*.8)};
     if(R[u.t]==='殲滅'){if(!u.lock){const f=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&!(band(v)&&+(v.x>180)!==u.lane)&&sees(u,v)&&dist(u,v)<=r).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(f){u.lock=f;u.aggro=false}}if(u.lock)to=keep(u,u.lock,T)}
     else if(R[u.t]==='防衛'){const anchor=getDefenseAnchor(u);if(!u.lock){const e=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&withinDefenseLeash(u,v)&&sees(u,v)&&dist(u,v)<=r).sort((x,y)=>dist(u,x)-dist(u,y))[0];if(e){u.lock=e;u.aggro=false}}to=u.lock?clampDefenseTarget(u,keep(u,u.lock,T)):{x:anchor.x,y:anchor.y-side*22}}
     u.tx=to.x;u.ty=to.y;
@@ -510,22 +509,22 @@ function step(dt){
     for(const p of P){if(p.hp<=0)continue;p.cool=(p.cool||0)-dt;if(p.cool>0)continue;const foes=U.filter(v=>v.team!==p.team&&!v.down&&!v.launch&&dist(p,v)<=BASE_RANGE);if(foes.length){p.cool=BASE_INTERVAL;for(const v of foes){hurt(v,POST_DMG,null);fx.push({a:{x:p.x,y:p.y},x:v.x,y:v.y,l:.18,w:1.5,team:p.team})}}}
     for(const t of[0,1]){if(bases[t]<=0)continue;baseCool[t]=(baseCool[t]||0)-dt;if(baseCool[t]>0)continue;const mPos={x:180,y:t?12:508},foes=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&dist(mPos,v)<=BASE_RANGE);if(foes.length){baseCool[t]=BASE_INTERVAL;for(const v of foes){hurt(v,MOTHERSHIP_DMG,null);fx.push({a:mPos,x:v.x,y:v.y,l:.22,w:2,team:t})}}}
     for(const u of U){
-      const T=TYPES[u.t],r=mainRange(u);
+      const T=TYPES[u.t],r=mainRange(u),spdPx=24+T[6]*.28;
       if(u.down){if(u.down>0){const redeployMul=(!u.team&&T[16]==='redeploy_half'&&T[14]>=30)?1.8:1;u.down-=dt*redeployMul;if(u.down<=0){u.down=-1;u.lock=null;u.aggro=false;u.moveLane=false;u.launch=null}}continue}
       if(u.launch){u.launch.t+=dt;const p=Math.min(1,u.launch.t/u.launch.dur),ease=1-Math.pow(1-p,3);u.x=u.launch.sx+(u.launch.tx-u.launch.sx)*ease;u.y=u.launch.sy+(u.launch.ty-u.launch.sy)*ease;if(p>=1){u.x=u.launch.tx;u.y=u.launch.ty;u.tx=u.x;u.ty=u.y;u.cool=Math.max(u.cool,.25);u.launch=null;if(!u.summonUsed&&T[15]==='summon'&&T[13]>=25){u.summonUsed=true;const sup=U.find(v=>v.team===u.team&&v.i!==u.i&&v.down>0&&R[v.t]==='殲滅');if(sup){sup.down=0;sup.hp=Math.round(TYPES[sup.t][2]*.5);sup.lane=u.lane;sup.x=u.x+18;sup.y=u.y;sup.tx=sup.x;sup.ty=sup.y}}}continue}
       const lo=u.lane?195:12,hi=u.lane?348:165,homeY=u.team?60:460,laneCenterX=u.lane?295:65;let tx=u.tx,ty=u.ty;
       if(u.moveLane){if(Math.abs(u.y-homeY)>24){tx=u.x<180?Math.max(u.x,125):Math.min(u.x,235);ty=homeY}else{tx=laneCenterX;ty=homeY;if(Math.abs(u.x-laneCenterX)<32)u.moveLane=false}}
       else if(R[u.t]==='防衛'){const clamped=clampDefenseTarget(u,{x:tx,y:ty});tx=clamped.x;ty=clamped.y}
       else if(!u.aggro){const switching=band(u)&&+(u.x>180)!==u.lane;if(switching){tx=u.x<180?Math.max(u.x,125):Math.min(u.x,235);ty=homeY}else{const enter=band(u)||(u.y<=100&&u.ty>100)||(u.y>=420&&u.ty<420);if(enter){tx=Math.max(lo,Math.min(hi,tx));if(u.x<lo||u.x>hi)ty=u.y}}}
-      const d=Math.hypot(tx-u.x,ty-u.y);if(d>2.5){const spd=u.moveLane?T[6]*1.2:T[6],m=Math.min(d,spd*dt);u.x+=(tx-u.x)/d*m;u.y+=(ty-u.y)/d*m}
+      const d=Math.hypot(tx-u.x,ty-u.y);if(d>2.5){const m=Math.min(d,(u.moveLane?spdPx*1.2:spdPx)*dt);u.x+=(tx-u.x)/d*m;u.y+=(ty-u.y)/d*m}
       u.x=Math.max(16,Math.min(344,u.x));u.y=Math.max(24,Math.min(488,u.y));
       if(R[u.t]==='防衛'&&!u.moveLane){const clampedPos=clampDefenseTarget(u,{x:u.x,y:u.y});u.x=clampedPos.x;u.y=clampedPos.y}
       u.cool-=dt;if(u.cool>0)continue;if(!validLock(u)){u.lock=null;u.aggro=false}
       let f=null;if(R[u.t]!=='制圧'){if(u.lock){if(u.aggro||dist(u,u.lock)<=r+6)f=u.lock}else{const near=U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&(R[u.t]!=='防衛'||withinDefenseLeash(u,v))&&dist(u,v)<=r&&sees(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(near){u.lock=near;u.aggro=false;f=near}}}
       const by=u.team?502:18,s=P.find(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=r),isAoe=T[15]==='aoe'&&T[13]>=25;
-      if(f){const baseD=(dist(u,f)<=36?T[4]:T[3])*adv(u,f);hurt(f,baseD,u);if(isAoe)for(const sub of U)if(sub!==f&&sub.team!==u.team&&!sub.down&&!sub.launch&&dist(f,sub)<=56)hurt(sub,baseD*.55,u);fx.push({a:u,x:f.x,y:f.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,40/T[6]))}
-      else if(s){const baseD=(dist(u,s)<=44?T[4]:T[3])*guard(s.team,d=>dist(d,s)<90)*siegeAdv(u);s.hp-=baseD*DMG_SCALE;checkPostBreak(s);if(isAoe)for(const sub of U)if(sub.team!==u.team&&!sub.down&&!sub.launch&&dist(s,sub)<=56)hurt(sub,baseD*.45,u);fx.push({a:u,x:s.x,y:s.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,40/T[6]))}
-      else if(Math.abs(u.y-by)<=r){bases[1-u.team]-=(Math.abs(u.y-by)<=44?T[4]:T[3])*DMG_SCALE*guard(1-u.team,d=>Math.abs(d.y-by)<90)*siegeAdv(u);triggerShipBreaks();fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,40/T[6]))}
+      if(f){const baseD=(dist(u,f)<=36?T[4]:T[3])*adv(u,f);hurt(f,baseD,u);if(isAoe)for(const sub of U)if(sub!==f&&sub.team!==u.team&&!sub.down&&!sub.launch&&dist(f,sub)<=56)hurt(sub,baseD*.55,u);fx.push({a:u,x:f.x,y:f.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
+      else if(s){const baseD=(dist(u,s)<=44?T[4]:T[3])*guard(s.team,d=>dist(d,s)<90)*siegeAdv(u);s.hp-=baseD*DMG_SCALE;checkPostBreak(s);if(isAoe)for(const sub of U)if(sub.team!==u.team&&!sub.down&&!sub.launch&&dist(s,sub)<=56)hurt(sub,baseD*.45,u);fx.push({a:u,x:s.x,y:s.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
+      else if(Math.abs(u.y-by)<=r){bases[1-u.team]-=(Math.abs(u.y-by)<=44?T[4]:T[3])*DMG_SCALE*guard(1-u.team,d=>Math.abs(d.y-by)<90)*siegeAdv(u);triggerShipBreaks();fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
     }
     const A=U.filter(u=>!u.down&&!u.launch),maxPush=120*dt;
     for(let i=0;i<A.length;i++){const a=A[i];for(let j=i+1;j<A.length;j++){const b=A[j];if(!sees(a,b))continue;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=24)continue;if(!d){dx=1;dy=0;d=1}const push=Math.min(maxPush,(24-d)*.35)/d;if(!a.moveLane){a.x-=dx*push;a.y-=dy*push}if(!b.moveLane){b.x+=dx*push;b.y+=dy*push}}}
