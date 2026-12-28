@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.22-ms-gacha-medal
+  Version: v0.9.23-gold-silver-5bar
   Updated: 2026-12-28
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦グラフィック＆防衛ガード枠・小拠点HPバー・役割バッジ・MS顔切り抜き）
@@ -12,27 +12,28 @@
     - 戦闘カードに編成準拠の役割カラー・MS/PL画像・必殺可能時の下部緑発光を追加
     - コスト＆必殺ゲージを小数点以下まで滑らかに増加表示、上部HUD・余白の詰め調整
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
-    - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv・獲得メダル表示、現在スロットへの反映対応）
-    - PL個別Lv・EXP成長、MSレベル廃止＆ガチャメダル／新規MS／強化素材システム
-    - 試合終了後の経験値＆メダル獲得リザルト画面（スクロール不要のコンパクト2列表示）
+    - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv・獲得ゴールド/シルバー表示、現在スロットへの反映対応）
+    - PL個別Lv・EXP成長、MSレベル廃止＆ゴールドガチャ／シルバー＋素材強化システム
+    - 編成ステータスバー5色スタック（MS基礎・PL基礎・MS強化・PL Lv・プレイヤーLv補正）
+    - 試合終了後の経験値＆ゴールド/シルバー獲得リザルト画面（スクロール不要のコンパクト2列表示）
     - 防衛レーン移動・必殺技入力時のカードフリックモーション
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.22)</title>
+<title>星界戦線 5対5 (v0.9.23)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
   --bg:#e8edf4;--ink:#132038;--panel:#fff;--me:#1668c7;--hot:#a85a00;
-  --c1:#f6b98f;--c2:#9db8f0;--c3:#a5dca8;--ok:#16a34a;
+  --c1:#f6b98f;--c2:#9db8f0;--c3:#a5dca8;--ok:#16a34a;--silver:#64748b;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
-  :root:not([data-theme=light]){--bg:#0c1424;--ink:#e6eefc;--panel:#18243c;--me:#6fb6ff;--hot:#ffc35c;--ok:#4ade80;color-scheme:dark}
+  :root:not([data-theme=light]){--bg:#0c1424;--ink:#e6eefc;--panel:#18243c;--me:#6fb6ff;--hot:#ffc35c;--ok:#4ade80;--silver:#94a3b8;color-scheme:dark}
 }
-:root[data-theme=dark]{--bg:#0c1424;--ink:#e6eefc;--panel:#18243c;--me:#6fb6ff;--hot:#ffc35c;--ok:#4ade80;color-scheme:dark}
+:root[data-theme=dark]{--bg:#0c1424;--ink:#e6eefc;--panel:#18243c;--me:#6fb6ff;--hot:#ffc35c;--ok:#4ade80;--silver:#94a3b8;color-scheme:dark}
 
 html,body{height:100%;margin:0;overscroll-behavior:none}
 body{
@@ -126,9 +127,14 @@ summary{font-weight:700;cursor:pointer}
 }
 .lv-box{justify-content:space-between;font-weight:700}
 .lv-sub{font-size:11px;opacity:.85;font-weight:600}
-.medal-pill{
-  padding:2px 8px;border-radius:999px;background:rgba(168,90,0,.14);
+.money-pills{display:flex;gap:5px;flex-wrap:wrap}
+.gold-pill{
+  padding:2px 8px;border-radius:999px;background:rgba(168,90,0,.15);
   color:var(--hot);font-weight:800;font-size:11px;
+}
+.silver-pill{
+  padding:2px 8px;border-radius:999px;background:rgba(100,116,139,.18);
+  color:var(--silver);font-weight:800;font-size:11px;
 }
 .acct select,.acct input,.slot-bar input{
   padding:5px 7px;border-radius:5px;border:1px solid rgba(128,128,128,.45);
@@ -182,19 +188,14 @@ summary{font-weight:700;cursor:pointer}
   background:var(--bg);color:var(--ink);border:1px solid rgba(128,128,128,.45);
 }
 .lv-tag{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;font-weight:700}
-.tune-btn{
-  padding:2px 7px;border-radius:5px;border:1px solid var(--hot);
-  background:var(--bg);color:var(--hot);font-size:10px;font-weight:800;cursor:pointer;
-}
-.tune-btn:disabled{opacity:.45;cursor:default}
 .type{
   display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;
   background:var(--role);color:#101828;border-radius:4px;padding:4px 6px;margin:8px 0;
 }
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
 .nums{display:flex;gap:4px;align-items:baseline;flex-wrap:wrap}
-.nums small{font-size:10px;opacity:.85}
-.nums b{margin-left:auto;font-size:14px}
+.nums small{font-size:9px;opacity:.85}
+.nums b{margin-left:auto;font-size:13px}
 .stack-bar{display:flex;height:8px;background:rgba(128,128,128,.22);border-radius:3px;overflow:hidden;margin-top:2px}
 .stack-bar span{display:block;height:100%;transition:width .2s ease}
 .thumb img,.abox img{
@@ -244,7 +245,7 @@ button.big{
 .exp-meter i{display:block;height:100%;background:var(--me)}
 .exp-foot{margin-top:2px}
 .exp-foot button{width:100%;padding:7px;margin:0;font-size:13px}
-.hist-summary{background:var(--panel);border-radius:8px;padding:8px;font-size:13px;margin-bottom:10px;font-weight:700}
+.hist-summary{background:var(--panel);border-radius:8px;padding:8px;font-size:12px;margin-bottom:10px;font-weight:700}
 .match-card{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:8px;font-size:12px}
 .match-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}
 .match-sub{font-size:11px;opacity:.88;margin-bottom:4px;font-weight:700}
@@ -256,8 +257,13 @@ button.big{
 .gacha-actions button{flex:1;padding:8px;border-radius:7px;border:2px solid var(--hot);background:var(--panel);color:var(--hot);font-weight:800;font-size:13px;cursor:pointer}
 .gacha-result{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:10px;font-size:12px;border-left:4px solid var(--ok)}
 .ms-inv-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px}
-.ms-inv-card{background:var(--panel);border-radius:7px;padding:6px;border:1px solid rgba(128,128,128,.25)}
+.ms-inv-card{background:var(--panel);border-radius:7px;padding:6px;border:1px solid rgba(128,128,128,.25);display:flex;flex-direction:column;gap:3px}
 .ms-inv-card.locked{opacity:.55}
+.g-tune-btn{
+  margin-top:auto;padding:4px 6px;border-radius:5px;border:1px solid var(--silver);
+  background:var(--bg);color:var(--ink);font-size:10px;font-weight:800;cursor:pointer;
+}
+.g-tune-btn:disabled{opacity:.45;cursor:default}
 #boot-err{position:fixed;top:6px;left:6px;right:6px;z-index:99;background:#7f1d1d;color:#fff;padding:8px;border-radius:6px;font-size:12px;white-space:pre-wrap;display:none}
 </style>
 </head>
@@ -294,19 +300,22 @@ button.big{
 
   <div class="lv-box" id="lv-box">
     <span id="player-lv">プレイヤー Lv.1</span>
-    <span class="medal-pill" id="medal-badge">メダル 0枚</span>
+    <span class="money-pills">
+      <span class="gold-pill" id="gold-badge">ゴールド 0</span>
+      <span class="silver-pill" id="silver-badge">シルバー 0</span>
+    </span>
     <span class="lv-sub" id="player-exp">EXP 0 / 100</span>
   </div>
 
   <details>
     <summary>遊び方</summary>
-    <p id="msg">下のカードをタップし、光っている範囲をタップすると、コストを使って出撃します。敵の小拠点を壊すと、その周りからも出撃できます。<br>共有の必殺ゲージが2以上あるとき、出撃中の機体のカードを長押しして下にドラッグすると必殺技を使います。防衛機体は長押しして左右どちらかにフリックするとコスト3で反対レーンへ移動します。<br>PLは対戦ごとに経験値で育成、MSはメダルでガチャを引いて新規機体や強化素材を獲得します。</p>
+    <p id="msg">下のカードをタップし、光っている範囲をタップすると、コストを使って出撃します。敵の小拠点を壊すと、その周りからも出撃できます。<br>共有の必殺ゲージが2以上あるとき、出撃中の機体のカードを長押しして下にドラッグすると必殺技を使います。防衛機体は長押しして左右どちらかにフリックするとコスト3で反対レーンへ移動します。<br>PLは対戦ごとに経験値で育成、MSはゴールドでガチャを引き、シルバーと素材で強化します。</p>
   </details>
 
   <div class="meta-row">
     <b id="total"></b>
     <div class="meta-btns">
-      <button type="button" id="open-gacha">MSガチャ</button>
+      <button type="button" id="open-gacha">MSガチャ・強化</button>
       <button type="button" id="open-hist">戦績・相手デッキ</button>
     </div>
   </div>
@@ -325,7 +334,7 @@ button.big{
 
 <div id="exp-modal" role="dialog" aria-modal="true" aria-labelledby="exp-title">
   <div class="exp-box">
-    <div class="exp-head"><h2 id="exp-title">経験値＆メダル獲得リザルト</h2></div>
+    <div class="exp-head"><h2 id="exp-title">経験値＆報酬リザルト</h2></div>
     <div class="exp-banner" id="exp-banner"></div>
     <div id="exp-body"></div>
     <div class="exp-foot"><button type="button" class="big" id="close-exp">編成へ進む</button></div>
@@ -335,15 +344,15 @@ button.big{
 <div id="gacha-modal" role="dialog" aria-modal="true" aria-labelledby="gacha-title">
   <div class="gacha-box">
     <div class="gacha-head">
-      <h2 id="gacha-title">MSガチャ</h2>
+      <h2 id="gacha-title">MSガチャ・強化</h2>
       <button type="button" id="close-gacha">閉じる</button>
     </div>
     <div class="hist-summary" id="gacha-summary"></div>
     <div class="gacha-actions">
-      <button type="button" id="pull-1">1回引く（3枚）</button>
-      <button type="button" id="pull-3">3連引く（9枚）</button>
+      <button type="button" id="pull-1">1回引く（3G）</button>
+      <button type="button" id="pull-3">3連引く（9G）</button>
     </div>
-    <div class="gacha-result" id="gacha-result">新規MS（未所持）またはMS強化素材が排出されます。</div>
+    <div class="gacha-result" id="gacha-result">ゴールドで新規MS/素材を獲得し、一覧からシルバー＋素材で強化できます。</div>
     <div class="ms-inv-list" id="ms-inv-list"></div>
   </div>
 </div>
@@ -360,7 +369,7 @@ button.big{
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.22-ms-gacha-medal';
+const APP_VERSION = 'v0.9.23-gold-silver-5bar';
 const APP_UPDATED = '2026-12-28';
 
 window.addEventListener('error',e=>{
@@ -407,7 +416,7 @@ function getUnitHead(msIndex){
   img.onload=()=>{
     const hg=entry.canvas.getContext('2d');
     const w=img.width, h=img.height;
-    const cropSize=Math.min(w*0.36, h*0.22);
+    const cropSize=Math.min(w*0.36,h*0.22);
     hg.clearRect(0,0,64,64);
     hg.beginPath(); hg.arc(32,32,31,0,Math.PI*2); hg.clip();
     hg.drawImage(img,w*0.5-cropSize*0.5,h*0.13,cropSize,cropSize,0,0,64,64);
@@ -418,8 +427,9 @@ function getUnitHead(msIndex){
 }
 for(let i=0;i<MS.length;i++) getUnitHead(i);
 
-// PLレベル＆EXP計算（MSはレベル廃止・素材強化制）
+// PLレベル＆EXP計算（MSはレベル廃止・素材＋シルバー強化制）
 const MAX_LV=20, MAX_TUNE=5, TUNE_MAT_COST=2;
+const tuneSilverCost=tune=>80+tune*60;
 const reqExpForLevel=lv=>100+(lv-1)*45;
 function applyExp(entity,addExp){
   let lv=Math.max(1,Math.min(MAX_LV,entity?.lv||1));
@@ -473,13 +483,15 @@ function normalizeAccount(acc){
   const activeSlot=Math.max(0,Math.min(MAX_SLOTS-1,Number.isInteger(base.activeSlot)?base.activeSlot:0));
   const msOwned=normalizeMsOwned(base.msOwned,slots);
   const msMat=normalizeMsMat(base.msMat);
+  const gold=Number.isInteger(base.gold)?Math.max(0,base.gold):(Number.isInteger(base.medals)?Math.max(0,base.medals):3);
   return{
     activeSlot,slots,
     matches:Array.isArray(base.matches)?base.matches:[],
     deck:cloneDeck(slots[activeSlot].deck),
     playerLv:Math.max(1,Math.min(MAX_LV,Number.isInteger(base.playerLv)?base.playerLv:1)),
     playerExp:Math.max(0,Number.isFinite(base.playerExp)?base.playerExp:0),
-    medals:Math.max(0,Number.isInteger(base.medals)?base.medals:3),
+    gold,
+    silver:Math.max(0,Number.isInteger(base.silver)?base.silver:120),
     msOwned,msMat,
     plProg:normalizePlProgMap(base.plProg)
   };
@@ -517,7 +529,7 @@ let activeSlot=currentAccount.activeSlot;
 let deck=cloneDeck(currentAccount.slots[activeSlot].deck);
 let lastEnemyDeck=[];
 let lastEnemyMeta={playerLv:1,units:[]};
-let lastGachaText='新規MS（未所持）またはMS強化素材が排出されます。';
+let lastGachaText='ゴールドで新規MS/素材を獲得し、一覧からシルバー＋素材で強化できます。';
 
 function syncAccountState(){
   const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
@@ -540,24 +552,29 @@ function renderAccountAndSlots(){
   $('acct-select').innerHTML=names.map(n=>'<option value="'+encodeAttr(n)+'"'+(n===currentUser?' selected':'')+'>'+escapeHtml(n)+'</option>').join('');
   const acc=normalizeAccount(accts[currentUser]);currentAccount=acc;
   $('player-lv').textContent='プレイヤー Lv.'+acc.playerLv+' ('+APP_VERSION+')';
-  $('medal-badge').textContent='メダル '+acc.medals+'枚';
+  $('gold-badge').textContent='ゴールド '+acc.gold;
+  $('silver-badge').textContent='シルバー '+acc.silver;
   $('player-exp').textContent='EXP '+acc.playerExp+' / '+reqExpForLevel(acc.playerLv);
   $('slot-tabs').innerHTML=acc.slots.map((s,i)=>'<button type="button" data-slot="'+i+'" class="'+(i===activeSlot?'active':'')+'">'+escapeHtml(s.name)+'</button>').join('');
   if(document.activeElement!==$('slot-name'))$('slot-name').value=acc.slots[activeSlot].name;
 }
 
-// MSはレベル廃止・強化段階（tune）＋PL Lv補正
+// MS強化（tune）＋PL Lv補正＋プレイヤーLv補正（5色スタック用）
 function getMsBonus(m,isPlayerTeam){
-  if(!isPlayerTeam) return{hp:0,far:0,near:0,spd:0,tune:0,mat:0};
-  const info=currentAccount.msProg ? null : (currentAccount.msMat?.[m]||{mat:0,tune:0});
-  const tune=info?.tune||0, mat=info?.mat||0;
-  const pSupport=Math.max(0,(currentAccount.playerLv||1)-1);
+  if(!isPlayerTeam) return{hp:0,far:0,near:0,spd:0,tune:0,mat:0,pHp:0,pFar:0,pNear:0,pSpd:0};
+  const info=currentAccount.msMat?.[m]||{mat:0,tune:0};
+  const tune=info.tune||0, mat=info.mat||0;
+  const pLvDiff=Math.max(0,(currentAccount.playerLv||1)-1);
   return{
     tune,mat,
-    hp:tune*24+pSupport*2,
-    far:tune*2+Math.floor(pSupport*.2),
-    near:tune*2+Math.floor(pSupport*.2),
-    spd:tune*2
+    hp:tune*24,
+    far:tune*2,
+    near:tune*2,
+    spd:tune*2,
+    pHp:pLvDiff*4,
+    pFar:Math.floor(pLvDiff*.4),
+    pNear:Math.floor(pLvDiff*.4),
+    pSpd:Math.floor(pLvDiff*.25)
   };
 }
 function getPlBonus(p,isPlayerTeam){
@@ -567,7 +584,7 @@ function getPlBonus(p,isPlayerTeam){
 }
 const stats=([m,p],isPlayerTeam=true)=>{
   const a=MS[m],b=PL[p],mb=getMsBonus(m,isPlayerTeam),pb=getPlBonus(p,isPlayerTeam);
-  return[a[0],b[0],a[2]+b[3]+mb.hp+pb.hp,a[3]+b[4]+mb.far+pb.far,a[5],a[6]+b[6]+mb.spd+pb.spd,a[4]+b[5]+mb.near+pb.near,a[7]+mb.tune*6,a[0].split('・')[0],a[8],m,p];
+  return[a[0],b[0],a[2]+b[3]+mb.hp+pb.hp+mb.pHp,a[3]+b[4]+mb.far+pb.far+mb.pFar,a[5],a[6]+b[6]+mb.spd+pb.spd+mb.pSpd,a[4]+b[5]+mb.near+pb.near+mb.pNear,a[7]+mb.tune*6,a[0].split('・')[0],a[8],m,p];
 };
 const price=([m,p])=>MS[m][1]+PL[p][2];
 
@@ -650,16 +667,17 @@ function editor(){
 
     const d=deck[pick],a=MS[d[0]],b=PL[d[1]],T=stats(d,true),far='遠:'+Math.round(T[4]/25);
     const mb=getMsBonus(d[0],true),pb=getPlBonus(d[1],true);
-    const canTune=mb.tune<MAX_TUNE&&mb.mat>=TUNE_MAT_COST;
-    const stackBar=(label,msBase,plBase,msAdd,plAdd,max,hue,sat)=>{
-      const total=msBase+plBase+msAdd+plAdd;
+    // 5色スタックバー（MS基礎・PL基礎・MS強化・PL Lv・プレイヤーLv補正）
+    const stackBar5=(label,msBase,plBase,msTuneAdd,plLvAdd,pLvAdd,max,hue,sat)=>{
+      const total=msBase+plBase+msTuneAdd+plLvAdd+pLvAdd;
       const pct=v=>Math.max(0,Math.min(100,v/max*100));
-      return'<div><div class="nums">'+label+'<small>'+msBase+'+'+plBase+'+'+msAdd+'+'+plAdd+'</small><b>'+total+'</b></div>'+
+      return'<div><div class="nums">'+label+'<small>'+msBase+'+'+plBase+'+'+msTuneAdd+'+'+plLvAdd+'+'+pLvAdd+'</small><b>'+total+'</b></div>'+
         '<div class="stack-bar">'+
-          '<span style="width:'+pct(msBase)+'%;background:hsl('+hue+' '+sat+'% 42%)"></span>'+
-          '<span style="width:'+pct(plBase)+'%;background:hsl('+hue+' '+sat+'% 54%)"></span>'+
-          '<span style="width:'+pct(msAdd)+'%;background:hsl('+hue+' '+sat+'% 67%)"></span>'+
-          '<span style="width:'+pct(plAdd)+'%;background:hsl('+hue+' '+sat+'% 80%)"></span>'+
+          '<span style="width:'+pct(msBase)+'%;background:hsl('+hue+' '+sat+'% 38%)"></span>'+
+          '<span style="width:'+pct(plBase)+'%;background:hsl('+hue+' '+sat+'% 50%)"></span>'+
+          '<span style="width:'+pct(msTuneAdd)+'%;background:hsl('+hue+' '+sat+'% 62%)"></span>'+
+          '<span style="width:'+pct(plLvAdd)+'%;background:hsl('+hue+' '+sat+'% 74%)"></span>'+
+          '<span style="width:'+pct(pLvAdd)+'%;background:hsl('+hue+' '+sat+'% 86%)"></span>'+
         '</div></div>';
     };
 
@@ -667,54 +685,35 @@ function editor(){
       '<div class="abox">'+artLabel(0,d[0])+artImg(0,d[0])+'</div>'+
       '<div class="abox">'+artLabel(1,d[1])+artImg(1,d[1])+'</div>'+
       '</div><div class="sel2">'+
-      '<div class="lv-tag"><span>MS強化+'+mb.tune+' (素材'+mb.mat+') ／ PL Lv.'+pb.lv+'</span>'+
-      '<button type="button" class="tune-btn" id="tune-ms" '+(canTune?'':'disabled')+'>強化('+TUNE_MAT_COST+')</button></div>'+
+      '<div class="lv-tag"><span>MS+'+mb.tune+' (素材'+mb.mat+') ／ PL Lv.'+pb.lv+'</span></div>'+
       '<select data-k="'+pick+'" data-j="0" aria-label="MS'+(pick+1)+'">'+msOpts(d[0])+'</select>'+
       '<select data-k="'+pick+'" data-j="1" aria-label="PL'+(pick+1)+'">'+plOpts(d[1])+'</select>'+
       '</div></div>'+
       '<div class="type"><b>'+b[1]+'</b><span>コスト <b>'+price(d)+'</b>（'+a[1]+'+'+b[2]+'）</span><span>'+(T[9]?'主 近:1／副 '+far:'主 '+far+'／副 近:1')+'</span><span>必殺 '+T[7]+'</span></div>'+
       '<div class="stats">'+
-      stackBar('機動力',a[6],b[6],mb.spd,pb.spd,110,186,68)+
-      stackBar('HP',a[2],b[3],mb.hp,pb.hp,620,302,72)+
-      stackBar('遠距離',a[3],b[4],mb.far,pb.far,65,172,58)+
-      stackBar('近距離',a[4],b[5],mb.near,pb.near,70,220,90)+
+      stackBar5('機動力',a[6],b[6],mb.spd,pb.spd,mb.pSpd,120,186,68)+
+      stackBar5('HP',a[2],b[3],mb.hp,pb.hp,mb.pHp,650,302,72)+
+      stackBar5('遠距離',a[3],b[4],mb.far,pb.far,mb.pFar,70,172,58)+
+      stackBar5('近距離',a[4],b[5],mb.near,pb.near,mb.pNear,75,220,90)+
       '</div></section>';
 
     box.innerHTML=tabs+detail;
     $('total').textContent='総コスト '+deck.reduce((n,x)=>n+price(x),0);
-    const tuneBtn=$('tune-ms');
-    if(tuneBtn){
-      tuneBtn.onclick=()=>{
-        const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
-        const msId=deck[pick][0],info=acc.msMat[msId]||{mat:0,tune:0};
-        if(info.tune>=MAX_TUNE||info.mat<TUNE_MAT_COST)return;
-        info.mat-=TUNE_MAT_COST;info.tune++;acc.msMat[msId]=info;
-        currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);editor();
-      };
-    }
   }catch(e){$('err').textContent='編成描画エラー: '+(e&&e.message?e.message:e)}
 }
 
-// MSガチャ
+// MSガチャ＆一覧からの強化（素材＋シルバー消費）
 function pullMsGacha(count){
-  const costMedals=count*3;
+  const costGold=count*3;
   const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
-  if(acc.medals<costMedals){lastGachaText=`メダルが足りません（必要:${costMedals}枚 / 所持:${acc.medals}枚）`;renderGacha();return}
-  acc.medals-=costMedals;
-  const owned=new Set(acc.msOwned);
-  const logs=[];
+  if(acc.gold<costGold){lastGachaText=`ゴールドが足りません（必要:${costGold}G / 所持:${acc.gold}G）`;renderGacha();return}
+  acc.gold-=costGold;
+  const owned=new Set(acc.msOwned),logs=[];
   for(let i=0;i<count;i++){
     const msId=Math.floor(Math.random()*MS.length);
     const info=acc.msMat[msId]||{mat:0,tune:0};
-    if(!owned.has(msId)){
-      owned.add(msId);
-      info.mat+=1;
-      logs.push(`【新規MS】${MS[msId][0]} + 素材1`);
-    }else{
-      const gain=1+(Math.random()<.45?1:0);
-      info.mat+=gain;
-      logs.push(`素材+${gain}（${MS[msId][0]}）`);
-    }
+    if(!owned.has(msId)){owned.add(msId);info.mat+=1;logs.push(`【新規MS】${MS[msId][0]} + 素材1`)}
+    else{const gain=1+(Math.random()<.45?1:0);info.mat+=gain;logs.push(`素材+${gain}（${MS[msId][0]}）`)}
     acc.msMat[msId]=info;
   }
   acc.msOwned=[...owned].sort((a,b)=>a-b);
@@ -722,19 +721,43 @@ function pullMsGacha(count){
   currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);
   renderGacha();editor();
 }
+function tuneMsFromGacha(msId){
+  const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
+  if(!acc.msOwned.includes(msId))return;
+  const info=acc.msMat[msId]||{mat:0,tune:0};
+  const sCost=tuneSilverCost(info.tune);
+  if(info.tune>=MAX_TUNE){lastGachaText=`${MS[msId][0]} は最大強化です`;renderGacha();return}
+  if(info.mat<TUNE_MAT_COST||acc.silver<sCost){
+    lastGachaText=`強化不足（必要:素材${TUNE_MAT_COST}・${sCost}S / 所持:素材${info.mat}・${acc.silver}S）`;
+    renderGacha();return;
+  }
+  info.mat-=TUNE_MAT_COST;info.tune++;acc.silver-=sCost;acc.msMat[msId]=info;
+  lastGachaText=`${MS[msId][0]} を強化+${info.tune}にしました（-${sCost}S）`;
+  currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);
+  renderGacha();editor();
+}
 function renderGacha(){
   const acc=normalizeAccount(loadAccounts()[currentUser]);
   const owned=new Set(acc.msOwned);
-  $('gacha-summary').textContent=`${currentUser}：所持メダル ${acc.medals}枚 ／ 解放MS ${acc.msOwned.length}/${MS.length}`;
+  $('gacha-summary').textContent=`${currentUser}：${acc.gold}G ／ ${acc.silver}S ／ 解放MS ${acc.msOwned.length}/${MS.length}`;
   $('gacha-result').textContent=lastGachaText;
   $('ms-inv-list').innerHTML=MS.map((m,i)=>{
     const own=owned.has(i),info=acc.msMat[i]||{mat:0,tune:0};
-    return`<div class="ms-inv-card ${own?'':'locked'}"><b>${escapeHtml(m[0])}</b><div>${own?'所持済':'未所持'} / 強化+${info.tune}</div><div>素材: ${info.mat}個</div></div>`;
+    const sCost=tuneSilverCost(info.tune);
+    const canTune=own&&info.tune<MAX_TUNE&&info.mat>=TUNE_MAT_COST&&acc.silver>=sCost;
+    const btnLabel=info.tune>=MAX_TUNE?'最大強化':`強化(${TUNE_MAT_COST}材/${sCost}S)`;
+    return`<div class="ms-inv-card ${own?'':'locked'}">
+      <b>${escapeHtml(m[0])}</b>
+      <div>${own?'所持済':'未所持'} / +${info.tune}</div>
+      <div>素材: ${info.mat}個</div>
+      <button type="button" class="g-tune-btn" data-tune="${i}" ${canTune?'':'disabled'}>${btnLabel}</button>
+    </div>`;
   }).join('');
 }
 $('open-gacha').onclick=()=>{renderGacha();$('gacha-modal').classList.add('open')};
 $('close-gacha').onclick=()=>$('gacha-modal').classList.remove('open');
 $('gacha-modal').onclick=e=>{if(e.target===$('gacha-modal'))$('gacha-modal').classList.remove('open')};
+$('ms-inv-list').onclick=e=>{const b=e.target.closest('[data-tune]');if(b)tuneMsFromGacha(+b.getAttribute('data-tune'))};
 $('pull-1').onclick=()=>pullMsGacha(1);
 $('pull-3').onclick=()=>pullMsGacha(3);
 
@@ -764,12 +787,13 @@ function recordMatch(myHp,enHp){
   const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
   const a=Math.max(0,myHp|0),b=Math.max(0,enHp|0),res=a===b?'DRAW':a>b?'WIN':'LOSE';
   const pExpGain=res==='WIN'?120:res==='DRAW'?70:50;
-  const medalGain=res==='WIN'?3:res==='DRAW'?2:1;
+  const goldGain=res==='WIN'?3:res==='DRAW'?2:1;
+  const silverGain=res==='WIN'?120:res==='DRAW'?80:50;
   const plExpGain=res==='WIN'?80:res==='DRAW'?50:35;
 
   const pBeforeLv=acc.playerLv,pRes=applyExp({lv:acc.playerLv,exp:acc.playerExp},pExpGain);
   acc.playerLv=pRes.lv;acc.playerExp=pRes.exp;
-  acc.medals+=medalGain;
+  acc.gold+=goldGain;acc.silver+=silverGain;
 
   const usedPl=new Set(),plResults=[];
   for(const [,p] of deck){
@@ -788,16 +812,16 @@ function recordMatch(myHp,enHp){
 
   const enDeck=(lastEnemyDeck.length===5?lastEnemyDeck:DEFAULT_DECK).map(x=>[...x]);
   const enUnits=Array.isArray(lastEnemyMeta?.units)&&lastEnemyMeta.units.length===5?lastEnemyMeta.units.map(u=>({...u})):enDeck.map(([msId,plId])=>({ms:msId,pl:plId,msTune:0,plLv:1}));
-  acc.matches.unshift({at:new Date().toLocaleString('ja-JP'),res,myHp:a,enHp:b,pExpGain,medalGain,myDeck:cloneDeck(deck),enemyDeck:enDeck,enemyPlayerLv:lastEnemyMeta?.playerLv||1,enemyUnits:enUnits});
+  acc.matches.unshift({at:new Date().toLocaleString('ja-JP'),res,myHp:a,enHp:b,pExpGain,goldGain,silverGain,myDeck:cloneDeck(deck),enemyDeck:enDeck,enemyPlayerLv:lastEnemyMeta?.playerLv||1,enemyUnits:enUnits});
   acc.matches=acc.matches.slice(0,30);acc.activeSlot=activeSlot;acc.slots[activeSlot].deck=cloneDeck(deck);acc.deck=cloneDeck(deck);
   currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);
-  return{res,myHp:a,enHp:b,pExpGain,medalGain,playerBeforeLv:pBeforeLv,playerLv:acc.playerLv,playerExp:acc.playerExp,playerNeed:reqExpForLevel(acc.playerLv),gainedLv:pRes.gainedLv,msResults,plResults};
+  return{res,myHp:a,enHp:b,pExpGain,goldGain,silverGain,playerBeforeLv:pBeforeLv,playerLv:acc.playerLv,playerExp:acc.playerExp,playerNeed:reqExpForLevel(acc.playerLv),gainedLv:pRes.gainedLv,msResults,plResults};
 }
 
 function openExpResult(expInfo){
   if(!expInfo)return;
   const label=expInfo.res==='WIN'?'勝利':expInfo.res==='LOSE'?'敗北':'引き分け';
-  $('exp-banner').textContent=`${label} ${expInfo.myHp}-${expInfo.enHp} ／ +${expInfo.pExpGain} EXP ／ メダル +${expInfo.medalGain}枚`;
+  $('exp-banner').textContent=`${label} ${expInfo.myHp}-${expInfo.enHp} ／ +${expInfo.pExpGain} EXP ／ +${expInfo.goldGain}G ／ +${expInfo.silverGain}S`;
   const pPct=expInfo.playerLv>=MAX_LV?100:Math.min(100,expInfo.playerExp/expInfo.playerNeed*100);
   const pBadge=expInfo.gainedLv>0?`<span class="lv-up-badge">Lv.UP!</span>`:'';
   const pHtml=`<div class="exp-grid"><div class="exp-row full"><div class="exp-row-top"><span>${escapeHtml(currentUser)}（Lv.${expInfo.playerBeforeLv}→Lv.${expInfo.playerLv}）${pBadge}</span><span class="exp-gain">+${expInfo.pExpGain} EXP (${expInfo.playerLv>=MAX_LV?'MAX':expInfo.playerExp+'/'+expInfo.playerNeed})</span></div><div class="exp-meter"><i style="width:${pPct}%"></i></div></div></div>`;
@@ -806,8 +830,8 @@ function openExpResult(expInfo){
     const badge=it.gainedLv>0?`<span class="lv-up-badge">UP</span>`:'';
     return`<div class="exp-row"><div class="exp-row-top"><span>${escapeHtml(it.name)} ${it.beforeLv}→${it.afterLv}${badge}</span><span class="exp-gain">+${it.expGain}</span></div><div class="exp-meter"><i style="width:${pct}%"></i></div></div>`;
   }).join('')}</div>`;
-  const msHtml=`<div class="exp-sec-title">出撃MS（Lv廃止・強化素材制）</div><div class="exp-grid">${(expInfo.msResults||[]).map(it=>
-    `<div class="exp-row"><div class="exp-row-top"><span>${escapeHtml(it.name)}</span><span class="exp-gain">+${it.tune} / 素材${it.mat}</span></div></div>`
+  const msHtml=`<div class="exp-sec-title">出撃MS（強化＋／所持素材）</div><div class="exp-grid">${(expInfo.msResults||[]).map(it=>
+    `<div class="exp-row"><div class="exp-row-top"><span>${escapeHtml(it.name)}</span><span class="exp-gain">+${it.tune} / 材${it.mat}</span></div></div>`
   ).join('')}</div>`;
   $('exp-body').innerHTML=pHtml+plHtml+msHtml;
   $('exp-modal').classList.add('open');
@@ -817,13 +841,13 @@ $('close-exp').onclick=()=>{$('exp-modal').classList.remove('open');$('ov').styl
 function openHistory(){
   const acc=normalizeAccount(loadAccounts()[currentUser]),ms=acc.matches||[];
   const wins=ms.filter(x=>x.res==='WIN').length,losses=ms.filter(x=>x.res==='LOSE').length,draws=ms.filter(x=>x.res==='DRAW').length;
-  $('hist-summary').textContent=`${currentUser}（Lv.${acc.playerLv}／メダル${acc.medals}）：${wins}勝 ${losses}敗 ${draws}分（勝率 ${ms.length?Math.round(wins/ms.length*100):0}%／全${ms.length}戦）`;
+  $('hist-summary').textContent=`${currentUser}（Lv.${acc.playerLv}／${acc.gold}G／${acc.silver}S）：${wins}勝 ${losses}敗 ${draws}分（勝率 ${ms.length?Math.round(wins/ms.length*100):0}%／全${ms.length}戦）`;
   $('hist-list').innerHTML=ms.length?ms.map((m,idx)=>{
     const cls=m.res==='WIN'?'badge-win':m.res==='LOSE'?'badge-lose':'badge-draw';
     const label=m.res==='WIN'?'勝利':m.res==='LOSE'?'敗北':'引き分け';
     const units=Array.isArray(m.enemyUnits)&&m.enemyUnits.length===5?m.enemyUnits:(m.enemyDeck||[]).map(([msId,plId])=>({ms:msId,pl:plId,msTune:0,plLv:1}));
     const lines=units.map((u,i)=>`<div>#${i+1} ${escapeHtml((PL[u.pl]||PL[0])[1])} / ${escapeHtml((MS[u.ms]||MS[0])[0])}(+${u.msTune||0}) + ${escapeHtml((PL[u.pl]||PL[0])[1]+'・'+(PL[u.pl]||PL[0])[0])}(Lv.${u.plLv||1}) (C${price([u.ms||0,u.pl||0])})</div>`).join('');
-    return`<div class="match-card"><div class="match-top"><span class="${cls}">${label} ${m.myHp} - ${m.enHp} (+${m.medalGain||0}枚)</span><span>${escapeHtml(m.at||'')}</span></div><div class="match-sub">相手プレイヤー Lv.${m.enemyPlayerLv||1}</div><div class="enemy-list"><b>相手デッキ：</b>${lines}</div><div class="match-actions"><button type="button" data-copy="${idx}">この相手デッキを現在スロットに反映</button></div></div>`;
+    return`<div class="match-card"><div class="match-top"><span class="${cls}">${label} ${m.myHp} - ${m.enHp} (+${m.goldGain||0}G / +${m.silverGain||0}S)</span><span>${escapeHtml(m.at||'')}</span></div><div class="match-sub">相手プレイヤー Lv.${m.enemyPlayerLv||1}</div><div class="enemy-list"><b>相手デッキ：</b>${lines}</div><div class="match-actions"><button type="button" data-copy="${idx}">この相手デッキを現在スロットに反映</button></div></div>`;
   }).join(''):'<p style="font-size:12px">まだ対戦履歴がありません。1戦終えると記録されます。</p>';
   $('hist-modal').classList.add('open');
 }
@@ -1009,7 +1033,7 @@ function finishEnd(){
   over=true;ending=false;slowMo=1;
   const[a,b]=bases,expInfo=!recorded?(recorded=true,recordMatch(a,b)):null;
   const resText=(a===b?'引き分け':a>b?'勝利':'敗北')+' '+Math.max(0,a|0)+' - '+Math.max(0,b|0);
-  $('title').textContent=expInfo?(resText+'  (+'+expInfo.pExpGain+' EXP / +'+expInfo.medalGain+'枚)'):resText;
+  $('title').textContent=expInfo?(resText+'  (+'+expInfo.pExpGain+' EXP / +'+expInfo.goldGain+'G / +'+expInfo.silverGain+'S)'):resText;
   $('go').textContent='このデッキで対戦する';editor();openExpResult(expInfo);
 }
 
