@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.40-ab01-rarity4
+  Version: v0.9.41-8area-scan
   Updated: 2026-12-29
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.40)</title>
+<title>星界戦線 5対5 (v0.9.41)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -51,12 +51,8 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
 .card.drag{border-color:var(--me);transform:scale(1.05)}.card.flick-left{transform:translateX(-14px) rotate(-3deg)}.card.flick-right{transform:translateX(14px) rotate(3deg)}.card.flick-down{transform:translateY(12px) scale(.97)}.card.flick-deny{transform:translateX(-5px)}
 .card .hp-bar{display:block;height:5px;background:rgba(0,0,0,.22);margin-top:auto}.card .hp-bar i{display:block;height:100%;background:var(--me)}.card.sp-ready .hp-bar{height:7px;background:#bbf7d0}.card.sp-ready .hp-bar i{background:var(--ok)}
 
-/* レアリティカラーバッジ（C:白 / R:青 / SR:紫 / SSR:赤） */
 .rar-badge{display:inline-block;padding:0 5px;border-radius:4px;font-size:10px;font-weight:900;line-height:1.3;border:1px solid rgba(0,0,0,.2)}
-.rar-C{background:#f8fafc;color:#334155;border-color:#cbd5e1}
-.rar-R{background:#3b82f6;color:#fff;border-color:#1d4ed8}
-.rar-SR{background:#9333ea;color:#fff;border-color:#6b21a8}
-.rar-SSR{background:#dc2626;color:#fff;border-color:#991b1b}
+.rar-C{background:#f8fafc;color:#334155;border-color:#cbd5e1}.rar-R{background:#3b82f6;color:#fff;border-color:#1d4ed8}.rar-SR{background:#9333ea;color:#fff;border-color:#6b21a8}.rar-SSR{background:#dc2626;color:#fff;border-color:#991b1b}
 
 #ov{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,460px);background:var(--bg);display:block;padding:10px 8px 24px;line-height:1.45;overflow-y:auto;touch-action:auto;z-index:20}
 #ov h1{margin:0 0 6px;font-size:21px}summary{font-weight:700;cursor:pointer}
@@ -74,25 +70,17 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
 #deck{display:block;width:100%}.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px}
 .tabs button{display:flex;flex-direction:column;align-items:stretch;gap:2px;background:var(--role);color:#101828;border:3px solid transparent;border-radius:7px;padding:3px;min-width:0;cursor:pointer}.tabs button.on{border-color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.18)}
 .tabs .thumb{display:flex;align-items:center;justify-content:center;width:100%;height:42px;border-radius:4px;overflow:hidden;background:rgba(0,0,0,.14);font-size:10px;font-weight:700;line-height:1.1;position:relative;text-align:center}.tabs small{display:block;font-weight:800;font-size:10px;text-align:center;line-height:1.2}
-
 .ab-sheet{background:var(--panel);border-radius:10px;border:2px solid var(--role);overflow:hidden;margin-bottom:10px;font-size:12px}
 .ab-top{display:grid;grid-template-columns:96px 1fr;gap:8px;padding:8px;background:rgba(128,128,128,.06)}
-.ab-arts{display:flex;flex-direction:column;gap:4px}
-.ab-art-box{position:relative;height:66px;border-radius:6px;overflow:hidden;background:var(--role);color:#101828;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;border:1px solid rgba(0,0,0,.15)}
-.ab-cost-badge{position:absolute;top:3px;left:3px;z-index:2;background:rgba(15,23,42,.88);color:#fff;font-size:10px;font-weight:900;padding:1px 5px;border-radius:999px}
-.ab-role-badge{margin-top:auto;background:var(--role);color:#101828;font-weight:900;text-align:center;padding:3px 4px;border-radius:6px;font-size:11px}
-.ab-right{display:flex;flex-direction:column;gap:6px;min-width:0}
-.ab-select-row{display:flex;gap:6px;align-items:center}
-.ab-select-row select{flex:1;min-width:0;min-height:34px;font-size:12px;font-weight:700;padding:4px 6px;border-radius:5px;background:var(--bg);color:var(--ink);border:1px solid rgba(128,128,128,.45)}
+.ab-arts{display:flex;flex-direction:column;gap:4px}.ab-art-box{position:relative;height:66px;border-radius:6px;overflow:hidden;background:var(--role);color:#101828;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;border:1px solid rgba(0,0,0,.15)}
+.ab-cost-badge{position:absolute;top:3px;left:3px;z-index:2;background:rgba(15,23,42,.88);color:#fff;font-size:10px;font-weight:900;padding:1px 5px;border-radius:999px}.ab-role-badge{margin-top:auto;background:var(--role);color:#101828;font-weight:900;text-align:center;padding:3px 4px;border-radius:6px;font-size:11px}
+.ab-right{display:flex;flex-direction:column;gap:6px;min-width:0}.ab-select-row{display:flex;gap:6px;align-items:center}.ab-select-row select{flex:1;min-width:0;min-height:34px;font-size:12px;font-weight:700;padding:4px 6px;border-radius:5px;background:var(--bg);color:var(--ink);border:1px solid rgba(128,128,128,.45)}
 .ab-lv-pill{padding:3px 7px;border-radius:5px;background:var(--bg);border:1px solid rgba(128,128,128,.35);font-size:11px;font-weight:800;white-space:nowrap}
 .ab-stat-table{display:flex;flex-direction:column;gap:5px;background:var(--bg);padding:6px;border-radius:6px;border:1px solid rgba(128,128,128,.2)}
-.ab-stat-row{display:grid;grid-template-columns:46px 1fr 44px;gap:6px;align-items:center;font-size:11px}
-.ab-stat-lbl{font-weight:800}.ab-stat-num{text-align:right;font-weight:900;font-variant-numeric:tabular-nums}.ab-sub-nums{font-size:9px;opacity:.8;margin-bottom:1px;font-variant-numeric:tabular-nums}
+.ab-stat-row{display:grid;grid-template-columns:46px 1fr 44px;gap:6px;align-items:center;font-size:11px}.ab-stat-lbl{font-weight:800}.ab-stat-num{text-align:right;font-weight:900;font-variant-numeric:tabular-nums}.ab-sub-nums{font-size:9px;opacity:.8;margin-bottom:1px;font-variant-numeric:tabular-nums}
 .stack-bar{display:flex;height:8px;background:rgba(128,128,128,.22);border-radius:3px;overflow:hidden}.stack-bar span{display:block;height:100%;transition:width .2s ease}
-.ab-meta-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 8px 8px;font-size:11px}
-.ab-meta-cell{background:var(--bg);border-radius:6px;padding:4px 6px;border:1px solid rgba(128,128,128,.2);text-align:center;font-weight:700}
-.ab-skills{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 8px;font-size:10px}
-.ab-skill-box{background:var(--bg);border-radius:6px;padding:5px 7px;border-left:4px solid var(--role);line-height:1.35}
+.ab-meta-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 8px 8px;font-size:11px}.ab-meta-cell{background:var(--bg);border-radius:6px;padding:4px 6px;border:1px solid rgba(128,128,128,.2);text-align:center;font-weight:700}
+.ab-skills{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 8px;font-size:10px}.ab-skill-box{background:var(--bg);border-radius:6px;padding:5px 7px;border-left:4px solid var(--role);line-height:1.35}
 .thumb img,.ab-art-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0;transition:opacity .12s}.thumb img.ok,.ab-art-box img.ok{opacity:1}
 button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;border:2px solid var(--hot);background:var(--panel);color:var(--hot);cursor:pointer;flex-shrink:0}#go{position:sticky;bottom:0;width:100%;margin:8px 0 0}#err{color:#c62828;font-size:12px;white-space:pre-wrap;margin:6px 0}
 
@@ -120,13 +108,8 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 .gacha-drop-outer.tier-64{border:none;padding:3px;background:conic-gradient(from var(--aura-deg,0deg),#ff3b30,#ff9500,#ffcc00,#34c759,#00c7be,#007aff,#af52de,#ff2d55,#ff3b30);box-shadow:0 0 14px rgba(255,255,255,.45),0 0 22px rgba(175,82,222,.7),0 0 28px rgba(0,199,190,.55);animation:rainbowSpin 2.4s linear infinite}.gacha-drop-outer.tier-64 .gacha-drop-chip{border:2px solid #fff3b0;background:rgba(12,20,36,.92);color:#fff}
 @keyframes rainbowSpin{0%{filter:hue-rotate(0deg)}100%{filter:hue-rotate(360deg)}}
 .gacha-drop-thumb{width:28px;height:28px;border-radius:4px;overflow:hidden;position:relative;background:rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff;flex-shrink:0}.gacha-drop-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0}.gacha-drop-thumb img.ok{opacity:1}
-.gacha-rates{font-size:10px;opacity:.82;margin:-4px 0 8px}.ms-inv-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px}
-.ms-inv-card{background:var(--panel);border-radius:7px;padding:6px;border:2px solid #cbd5e1;display:flex;flex-direction:column;gap:4px}
-.ms-inv-card.rarity-C{border-color:#cbd5e1}
-.ms-inv-card.rarity-R{border-color:#3b82f6;box-shadow:0 0 6px rgba(59,130,246,.22)}
-.ms-inv-card.rarity-SR{border-color:#9333ea;box-shadow:0 0 8px rgba(147,51,234,.28)}
-.ms-inv-card.rarity-SSR{border-color:#dc2626;box-shadow:0 0 10px rgba(220,38,38,.35)}
-.ms-inv-card.locked{opacity:.62}
+.gacha-rates{font-size:10px;opacity:.82;margin:-4px 0 8px}.ms-inv-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px}.ms-inv-card{background:var(--panel);border-radius:7px;padding:6px;border:2px solid #cbd5e1;display:flex;flex-direction:column;gap:4px}
+.ms-inv-card.rarity-C{border-color:#cbd5e1}.ms-inv-card.rarity-R{border-color:#3b82f6;box-shadow:0 0 6px rgba(59,130,246,.22)}.ms-inv-card.rarity-SR{border-color:#9333ea;box-shadow:0 0 8px rgba(147,51,234,.28)}.ms-inv-card.rarity-SSR{border-color:#dc2626;box-shadow:0 0 10px rgba(220,38,38,.35)}.ms-inv-card.locked{opacity:.62}
 .ms-inv-thumb{height:58px;border-radius:5px;overflow:hidden;position:relative;background:rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:11px}.ms-inv-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0}.ms-inv-thumb img.ok{opacity:1}
 .g-tune-btn{margin-top:auto;padding:4px 6px;border-radius:5px;border:1px solid var(--silver);background:var(--bg);color:var(--ink);font-size:10px;font-weight:800;cursor:pointer}.g-tune-btn:disabled{opacity:.45;cursor:default}
 #boot-err{position:fixed;top:6px;left:6px;right:6px;z-index:99;background:#7f1d1d;color:#fff;padding:8px;border-radius:6px;font-size:12px;white-space:pre-wrap;display:none}
@@ -165,7 +148,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">AB01収録基準の4レアリティ（C白 / R青 / SR紫 / SSR赤）。射程は0〜100段階調整。タイムアップは母艦＋小拠点の合計HP（1600基準）。</p></details>
+  <details><summary>遊び方</summary><p id="msg">8エリア隣接索敵（左右対称・両陣営同一視点）。AB01基準の4レアリティ（C白 / R青 / SR紫 / SSR赤）。タイムアップは母艦＋小拠点の合計HP（1600基準）。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -202,7 +185,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.40-ab01-rarity4';
+const APP_VERSION = 'v0.9.41-8area-scan';
 const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
@@ -212,7 +195,6 @@ window.addEventListener('error',e=>{
 
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
 
-// AB01収録基準: [名称(0), コスト(1), HP(2), 遠攻(3), 近攻(4), 射程0-100(5), 機動(6), 必殺(7), 接近フラグ(8), サイズ(9), レア(C/R/SR/SSR)(10), スキル(11)]
 const MS=[
   ['遠距離・低',1,190,210,70,70,110,80,0,'M','C','none'],
   ['近距離・低',1,220,90,210,24,130,85,1,'M','C','none'],
@@ -235,6 +217,40 @@ const SIZE_RANK={S:1,M:2,L:3,LL:4,BOSS_LL:5};
 const rangePx=r=>24+Math.max(0,Math.min(100,r))*1.15;
 const want=T=>T[8]?24:rangePx(T[5])*.9;
 const keep=(u,f,T)=>{const d=dist(u,f)||1,w=want(T);return{x:f.x+(u.x-f.x)/d*w,y:f.y+((u.y-f.y)/d||(u.team?-1:1))*w}};
+
+// 8エリア定義（自陣/敵陣 × 戦艦前/小拠点 × 左/右）
+function getAreaKey(pos,team){
+  const side=pos.x<180?'L':'R';
+  const y=pos.y;
+  let zone;
+  if(team===0){
+    if(y>=420) zone='own_ship';
+    else if(y>=260) zone='own_post';
+    else if(y>=100) zone='enemy_post';
+    else zone='enemy_ship';
+  }else{
+    if(y<=100) zone='own_ship';
+    else if(y<=260) zone='own_post';
+    else if(y<=420) zone='enemy_post';
+    else zone='enemy_ship';
+  }
+  return `${zone}_${side}`;
+}
+const AREA_SCAN_MAP={
+  own_ship_R:['own_ship_R','own_ship_L','own_post_R'],
+  own_ship_L:['own_ship_L','own_ship_R','own_post_L'],
+  own_post_R:['own_post_R','own_ship_R','enemy_post_R'],
+  own_post_L:['own_post_L','own_ship_L','enemy_post_L'],
+  enemy_post_R:['enemy_post_R','own_post_R','enemy_ship_R'],
+  enemy_post_L:['enemy_post_L','own_post_L','enemy_ship_L'],
+  enemy_ship_R:['enemy_ship_R','enemy_ship_L','enemy_post_R'],
+  enemy_ship_L:['enemy_ship_L','enemy_ship_R','enemy_post_L']
+};
+function canScanArea(u,targetPos){
+  const k=getAreaKey(u,u.team);
+  const tk=getAreaKey(targetPos,u.team);
+  return (AREA_SCAN_MAP[k]||[]).includes(tk);
+}
 
 const PL_BASE=['制圧','殲滅','防衛'].flatMap(role=>[['遠',2,110,95,45,45],['近',2,135,45,105,45],['機',1,90,65,70,125],['耐',2,220,55,55,40]].map(([n,...v])=>[n,role,...v]));
 const PL_EXTRA=[['戦術','殲滅',3,170,145,135,85],['指揮','制圧',3,190,125,105,80],['守護','防衛',3,250,70,85,65]];
@@ -434,14 +450,7 @@ function editor(){
 
 const GACHA_MAT_TABLE=[[0.500,1],[0.250,2],[0.125,4],[0.0625,8],[0.03125,16],[0.02125,32],[0.010,64]];
 function rollMatCount(){let r=Math.random();for(const[p,c]of GACHA_MAT_TABLE){if(r<p)return c;r-=p}return 1}
-// C白(52%) / R青(30%) / SR紫(14%) / SSR赤(4%)
-function rollMsPoolByRarity(){
-  const roll=Math.random();
-  const rar=roll<0.04?'SSR':roll<0.18?'SR':roll<0.48?'R':'C';
-  const pool=MS.map((m,i)=>({m,i})).filter(x=>x.m[9]!=='BOSS_LL'&&x.m[10]===rar);
-  const pickList=pool.length?pool:MS.map((m,i)=>({m,i})).filter(x=>x.m[9]!=='BOSS_LL');
-  return pickList[Math.floor(Math.random()*pickList.length)].i;
-}
+function rollMsPoolByRarity(){const roll=Math.random(),rar=roll<.04?'SSR':roll<.18?'SR':roll<.48?'R':'C';const pool=MS.map((m,i)=>({m,i})).filter(x=>x.m[9]!=='BOSS_LL'&&x.m[10]===rar);const pickList=pool.length?pool:MS.map((m,i)=>({m,i})).filter(x=>x.m[9]!=='BOSS_LL');return pickList[Math.floor(Math.random()*pickList.length)].i}
 function pullMsGacha(count){
   const costGold=count*3,accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
   if(acc.gold<costGold){lastGachaMessage=`ゴールドが足りません（必要:${costGold}G / 所持:${acc.gold}G）`;lastGachaDrops=[];renderGacha();return}
@@ -556,10 +565,17 @@ cv.onpointerdown=e=>{if(over||ending||sel<0)return;const p=pos(e);if(p.x<0||p.x>
 function hurt(v,d,attacker){if(!v||v.down||v.launch)return;v.hp-=Math.round(d*DMG_SCALE*(.75+Math.random()*.5));if(v.hp<=0){v.hp=0;v.down=16;v.lock=null;v.aggro=false;v.moveLane=false;v.launch=null;spawnExplosion(v.x,v.y,v.t>=0&&SIZE_RADIUS[TYPES[v.t][12]]>=24?2.2:1,v.team);return}if(attacker&&attacker.team!==v.team&&!attacker.down&&!attacker.launch&&R[v.t]!=='制圧'&&!v.moveLane){if(R[v.t]==='防衛'&&!withinDefenseLeash(v,attacker))return;v.lock=attacker;v.aggro=true}}
 function checkPostBreak(b){if(b.hp<=0&&!b.broken){b.hp=0;b.broken=true;bases[b.team]=Math.max(0,bases[b.team]-150);spawnExplosion(b.x,b.y,1.65,b.team);triggerShake(5,.32)}}
 function triggerShipBreaks(){for(const t of[0,1]){if(bases[t]<=0&&!shipDestroyed[t]){shipDestroyed[t]=true;const sy=t?20:500;[95,145,180,215,265].forEach((sx,idx)=>setTimeout(()=>{if(over)return;spawnExplosion(sx,sy+(Math.random()-.5)*22,2.25,t);triggerShake(9,.45)},idx*80))}}}
-function targets(u){const by=u.team?502:18,r=mainRange(u);return{f:R[u.t]==='制圧'?[]:U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&dist(u,v)<=r&&sees(u,v)),p:P.filter(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=r),m:Math.abs(u.y-by)<=r,by}}
+function targets(u){
+  const by=u.team?502:18,r=mainRange(u);
+  return{
+    f:R[u.t]==='制圧'?[]:U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&canScanArea(u,v)),
+    p:P.filter(p=>p.team!==u.team&&p.hp>0&&canScanArea(u,p)),
+    m:canScanArea(u,{x:180,y:by}),by
+  };
+}
 const canHit=u=>{const t=targets(u);return t.f.length>0||t.p.length>0||t.m};
 function special(team,u){if(over||ending||gauge[team]<2||u.down||u.launch||!canHit(u))return;const{f,p,m,by}=targets(u),pow=TYPES[u.t][7],line=(x,y)=>fx.push({a:u,x,y,l:.5,w:6,team});gauge[team]-=2;f.forEach(v=>{hurt(v,pow*adv(u,v),u);line(v.x,v.y)});p.forEach(b=>{b.hp=Math.max(0,b.hp-Math.round(pow*DMG_SCALE*guard(b.team,d=>dist(d,b)<90)*siegeAdv(u)));checkPostBreak(b);line(b.x,b.y)});if(m){bases[1-team]=Math.max(0,bases[1-team]-Math.round(pow*DMG_SCALE*guard(1-team,d=>Math.abs(d.y-by)<90)*siegeAdv(u)));line(u.x,by)}triggerShipBreaks()}
-function validLock(u){const v=u.lock,r=mainRange(u);if(!v||v.down||v.launch||v.team===u.team)return false;if(R[u.t]==='防衛'&&!withinDefenseLeash(u,v))return false;if(u.aggro)return true;if(band(v)&&+(v.x>180)!==u.lane)return false;if(!sees(u,v))return false;return dist(u,v)<=r+6}
+function validLock(u){const v=u.lock;if(!v||v.down||v.launch||v.team===u.team)return false;if(R[u.t]==='防衛'&&!withinDefenseLeash(u,v))return false;if(u.aggro)return true;return canScanArea(u,v)}
 
 function ai(){
   const w=U.filter(u=>u.team&&u.down===-1);if(w.length)deploy(w[Math.random()*w.length|0]);
@@ -570,8 +586,8 @@ function ai(){
     const spreadX=(u.i-2)*18;
     const p=P.find(p=>p.team!==t&&p.hp>0&&+(p.x>180)===u.lane),side=t?-1:1,baseX=(u.lane?270:90)+spreadX;
     let to=p?{x:p.x+spreadX,y:p.y+side*(T[8]?32:r*.8)}:{x:baseX,y:T[8]?(t?485:35):(t?502-r*.8:18+r*.8)};
-    if(R[u.t]==='殲滅'){if(!u.lock){const f=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&!(band(v)&&+(v.x>180)!==u.lane)&&sees(u,v)&&dist(u,v)<=r).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(f){u.lock=f;u.aggro=false}}if(u.lock)to=keep(u,u.lock,T)}
-    else if(R[u.t]==='防衛'){const anchor=getDefenseAnchor(u);if(!u.lock){const e=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&withinDefenseLeash(u,v)&&sees(u,v)&&dist(u,v)<=r).sort((x,y)=>dist(u,x)-dist(u,y))[0];if(e){u.lock=e;u.aggro=false}}to=u.lock?clampDefenseTarget(u,keep(u,u.lock,T)):{x:anchor.x+spreadX*.5,y:anchor.y-side*22}}
+    if(R[u.t]==='殲滅'){if(!u.lock){const f=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&canScanArea(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(f){u.lock=f;u.aggro=false}}if(u.lock)to=keep(u,u.lock,T)}
+    else if(R[u.t]==='防衛'){const anchor=getDefenseAnchor(u);if(!u.lock){const e=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&withinDefenseLeash(u,v)&&canScanArea(u,v)).sort((x,y)=>dist(u,x)-dist(u,y))[0];if(e){u.lock=e;u.aggro=false}}to=u.lock?clampDefenseTarget(u,keep(u,u.lock,T)):{x:anchor.x+spreadX*.5,y:anchor.y-side*22}}
     u.tx=to.x;u.ty=to.y;
   });
 }
@@ -597,11 +613,11 @@ function step(dt){
       u.x=Math.max(16,Math.min(344,u.x));u.y=Math.max(24,Math.min(488,u.y));
       if(R[u.t]==='防衛'&&!u.moveLane){const clampedPos=clampDefenseTarget(u,{x:u.x,y:u.y});u.x=clampedPos.x;u.y=clampedPos.y}
       u.cool-=dt;if(u.cool>0)continue;if(!validLock(u)){u.lock=null;u.aggro=false}
-      let f=null;if(R[u.t]!=='制圧'){if(u.lock){if(u.aggro||dist(u,u.lock)<=r+6)f=u.lock}else{const near=U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&(R[u.t]!=='防衛'||withinDefenseLeash(u,v))&&dist(u,v)<=r&&sees(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(near){u.lock=near;u.aggro=false;f=near}}}
-      const by=u.team?502:18,s=P.find(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=r),isAoe=T[15]==='aoe'&&T[13]>=25;
-      if(f){const baseD=(dist(u,f)<=38?T[4]:T[3])*adv(u,f);hurt(f,baseD,u);if(isAoe)for(const sub of U)if(sub!==f&&sub.team!==u.team&&!sub.down&&!sub.launch&&dist(f,sub)<=56)hurt(sub,baseD*.55,u);fx.push({a:u,x:f.x,y:f.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
+      let f=null;if(R[u.t]!=='制圧'){if(u.lock){if(u.aggro||canScanArea(u,u.lock))f=u.lock}else{const near=U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&(R[u.t]!=='防衛'||withinDefenseLeash(u,v))&&canScanArea(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(near){u.lock=near;u.aggro=false;f=near}}}
+      const by=u.team?502:18,s=P.find(p=>p.team!==u.team&&p.hp>0&&canScanArea(u,p)&&dist(u,p)<=r),isAoe=T[15]==='aoe'&&T[13]>=25;
+      if(f&&dist(u,f)<=r){const baseD=(dist(u,f)<=38?T[4]:T[3])*adv(u,f);hurt(f,baseD,u);if(isAoe)for(const sub of U)if(sub!==f&&sub.team!==u.team&&!sub.down&&!sub.launch&&dist(f,sub)<=56)hurt(sub,baseD*.55,u);fx.push({a:u,x:f.x,y:f.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
       else if(s){const baseD=(dist(u,s)<=46?T[4]:T[3])*guard(s.team,d=>dist(d,s)<90)*siegeAdv(u);s.hp=Math.max(0,s.hp-Math.round(baseD*DMG_SCALE));checkPostBreak(s);if(isAoe)for(const sub of U)if(sub.team!==u.team&&!sub.down&&!sub.launch&&dist(s,sub)<=56)hurt(sub,baseD*.45,u);fx.push({a:u,x:s.x,y:s.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
-      else if(Math.abs(u.y-by)<=r){bases[1-u.team]=Math.max(0,bases[1-u.team]-Math.round((Math.abs(u.y-by)<=46?T[4]:T[3])*DMG_SCALE*guard(1-u.team,d=>Math.abs(d.y-by)<90)*siegeAdv(u)));triggerShipBreaks();fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
+      else if(canScanArea(u,{x:180,y:by})&&Math.abs(u.y-by)<=r){bases[1-u.team]=Math.max(0,bases[1-u.team]-Math.round((Math.abs(u.y-by)<=46?T[4]:T[3])*DMG_SCALE*guard(1-u.team,d=>Math.abs(d.y-by)<90)*siegeAdv(u)));triggerShipBreaks();fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
     }
     const A=U.filter(u=>!u.down&&!u.launch),maxPush=220*dt;
     for(let i=0;i<A.length;i++){const a=A[i],rA=SIZE_RADIUS[TYPES[a.t][12]]||13;for(let j=i+1;j<A.length;j++){const b=A[j],rB=SIZE_RADIUS[TYPES[b.t][12]]||13;if(!sees(a,b))continue;const minGap=rA+rB+8;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=minGap)continue;if(!d){dx=1;dy=0;d=1}const push=Math.min(maxPush,(minGap-d)*.55)/d;if(!a.moveLane){a.x-=dx*push;a.y-=dy*push}if(!b.moveLane){b.x+=dx*push;b.y+=dy*push}}}
@@ -636,10 +652,24 @@ function drawMothership(t){
   g.restore();const barY=t?4:504;g.fillStyle=teamCol(t)+'33';g.fillRect(110,barY,140,12);g.fillStyle=teamCol(t);g.fillRect(110,barY,140*hp/1000,12);
   if(isGuarded){g.strokeStyle='#ffd166';g.lineWidth=2;g.strokeRect(109,barY-1,142,14)}g.textAlign='center';g.font='700 10px system-ui';g.fillStyle='#fff';g.fillText(hp>0?('母艦 HP '+hp):'母艦 撃破',180,t?38:492);
 }
+function drawAreaGrid(){
+  g.save();
+  g.strokeStyle='rgba(143,163,200,.22)';g.lineWidth=1;g.setLineDash([3,3]);
+  for(const y of[100,260,420]){g.beginPath();g.moveTo(0,y);g.lineTo(360,y);g.stroke()}
+  g.setLineDash([]);
+  g.fillStyle='rgba(143,163,200,.34)';g.font='700 8px system-ui';g.textAlign='left';
+  g.fillText('敵艦左',6,94);g.textAlign='right';g.fillText('敵艦右',354,94);
+  g.textAlign='left';g.fillText('敵拠左',6,112);g.textAlign='right';g.fillText('敵拠右',354,112);
+  g.textAlign='left';g.fillText('自拠左',6,412);g.textAlign='right';g.fillText('自拠右',354,412);
+  g.textAlign='left';g.fillText('自艦左',6,432);g.textAlign='right';g.fillText('自艦右',354,432);
+  g.restore();
+}
 function draw(){
   g.save();if(shakeTime>0){const mag=shakeMag*(shakeTime/.4);g.translate((Math.random()-.5)*mag*2,(Math.random()-.5)*mag*2)}
-  g.fillStyle='#071022';g.fillRect(0,0,360,520);g.fillStyle='#8fa3c8';for(let i=0;i<60;i++)g.fillRect(i*137%360,i*89%520,1.5,1.5);
+  g.fillStyle='#071022';g.fillRect(0,0,360,520);
+  g.fillStyle='#8fa3c8';for(let i=0;i<60;i++)g.fillRect(i*137%360,i*89%520,1.5,1.5);
   for(const t of[0,1]){g.fillStyle=teamCol(t)+'22';g.fillRect(0,t?0:445,360,75)}
+  drawAreaGrid();
   drawMothership(1);drawMothership(0);g.textAlign='center';g.font='700 11px system-ui';
   for(const p of P){const h=Math.max(0,Math.round(p.hp));g.fillStyle=h?teamCol(p.team)+'88':'#555';g.fillRect(p.x-15,p.y-11,30,22);g.fillStyle='#fff';g.fillText(h?String(h):'破壊',p.x,p.y+4);g.fillStyle='#7ee08a';g.fillRect(p.x-15,p.y+13,30*h/300,3);if(h&&guard(p.team,d=>dist(d,p)<90)<1){g.strokeStyle='#ffd166';g.lineWidth=3;g.strokeRect(p.x-18,p.y-14,36,33)}}
   if(sel>=0){g.fillStyle='#ffd16626';g.fillRect(0,260,360,260);for(const b of P)if(b.team&&b.hp<=0){g.beginPath();g.arc(b.x,b.y,60,0,7);g.fill()}}
