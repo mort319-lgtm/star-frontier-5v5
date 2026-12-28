@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.8-full-editor
+  Version: v0.9.10-stacked-breakdown
   Updated: 2026-12-28
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦/小拠点HPバー・役割バッジ・MS顔切り抜き）
@@ -9,13 +9,13 @@
     - 制圧の拠点有利1.5倍、破壊済み拠点すり抜け、拠点・母艦のマルチターゲット低頻度弱攻撃
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
     - 戦績・相手デッキ履歴（現在スロットへの反映対応）
-    - プレイヤー／MS／PL 個別Lv・EXP成長とステータス強化
+    - プレイヤー／MS／PL 個別Lv・EXP成長とステータス強化（4要素スタックバー・明度差で内訳可視化）
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.8)</title>
+<title>星界戦線 5対5 (v0.9.10)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -126,11 +126,15 @@ summary{font-weight:700;cursor:pointer}
   display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;
   background:var(--role);color:#101828;border-radius:4px;padding:4px 6px;margin:8px 0;
 }
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
-.nums{display:flex;gap:4px;align-items:baseline}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.nums{display:flex;gap:4px;align-items:baseline;flex-wrap:wrap}
+.nums small{font-size:10px;opacity:.85}
 .nums b{margin-left:auto;font-size:14px}
-.bar{height:6px;background:rgba(128,128,128,.22);border-radius:3px;overflow:hidden}
-.bar i{display:block;height:100%}
+.stack-bar{
+  display:flex;height:8px;background:rgba(128,128,128,.22);border-radius:3px;
+  overflow:hidden;margin-top:2px;
+}
+.stack-bar span{display:block;height:100%;transition:width .2s ease}
 .thumb img,.abox img,.fbox img{
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;
   opacity:0;transition:opacity .12s;
@@ -227,7 +231,7 @@ summary{font-weight:700;cursor:pointer}
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.8-full-editor';
+const APP_VERSION = 'v0.9.10-stacked-breakdown';
 const APP_UPDATED = '2026-12-28';
 
 window.addEventListener('error',e=>{
@@ -549,8 +553,27 @@ function editor(){
 
     const d=deck[pick],a=MS[d[0]],b=PL[d[1]],T=stats(d,true),far='遠:'+Math.round(T[4]/25);
     const mb=getMsBonus(d[0],true),pb=getPlBonus(d[1],true);
-    const bar=(label,baseVal,bonusVal,max,color)=>'<div><div class="nums">'+label+'<small>'+baseVal+'+'+bonusVal+'</small><b>'+(baseVal+bonusVal)+'</b></div><div class="bar"><i style="width:'+Math.min(100,(baseVal+bonusVal)/max*100)+'%;background:'+color+'"></i></div></div>';
-    const detail='<section style="--role:'+roleCol[b[1]]+'"><div class="head"><div class="art">'+
+
+    // 4要素（MS基礎・PL基礎・MS Lv分・PL Lv分）を同系色相のまま明度差で積み上げ表示
+    const stackBar=(label,msBase,plBase,msLvAdd,plLvAdd,max,hue,sat)=>{
+      const total=msBase+plBase+msLvAdd+plLvAdd;
+      const pct=v=>Math.max(0,Math.min(100,v/max*100));
+      const c1=`hsl(${hue} ${sat}% 42%)`;
+      const c2=`hsl(${hue} ${sat}% 54%)`;
+      const c3=`hsl(${hue} ${sat}% 67%)`;
+      const c4=`hsl(${hue} ${sat}% 80%)`;
+      return'<div>'+
+        '<div class="nums">'+label+'<small>'+msBase+'+'+plBase+'+'+msLvAdd+'+'+plLvAdd+'</small><b>'+total+'</b></div>'+
+        '<div class="stack-bar">'+
+          '<span style="width:'+pct(msBase)+'%;background:'+c1+'"></span>'+
+          '<span style="width:'+pct(plBase)+'%;background:'+c2+'"></span>'+
+          '<span style="width:'+pct(msLvAdd)+'%;background:'+c3+'"></span>'+
+          '<span style="width:'+pct(plLvAdd)+'%;background:'+c4+'"></span>'+
+        '</div>'+
+      '</div>';
+    };
+
+    const section='<section style="--role:'+roleCol[b[1]]+'"><div class="head"><div class="art">'+
       '<div class="abox">'+artLabel(0,d[0])+artImg(0,d[0])+'</div>'+
       '<div class="abox">'+artLabel(1,d[1])+artImg(1,d[1])+'</div>'+
       '</div><div class="sel2">'+
@@ -560,13 +583,13 @@ function editor(){
       '</div></div>'+
       '<div class="type"><b>'+b[1]+'</b><span>コスト <b>'+price(d)+'</b>（'+a[1]+'+'+b[2]+'）</span><span>'+(T[9]?'主 近:1／副 '+far:'主 '+far+'／副 近:1')+'</span><span>必殺 '+T[7]+'</span></div>'+
       '<div class="stats">'+
-      bar('機動力',a[6]+b[6],mb.spd+pb.spd,110,'#3cc8d8')+
-      bar('HP',a[2]+b[3],mb.hp+pb.hp,620,'#e65ce0')+
-      bar('遠距離',a[3]+b[4],mb.far+pb.far,65,'#4fd0c0')+
-      bar('近距離',a[4]+b[5],mb.near+pb.near,70,'#7aa8ff')+
+      stackBar('機動力',a[6],b[6],mb.spd,pb.spd,110,186,68)+
+      stackBar('HP',a[2],b[3],mb.hp,pb.hp,620,302,72)+
+      stackBar('遠距離',a[3],b[4],mb.far,pb.far,65,172,58)+
+      stackBar('近距離',a[4],b[5],mb.near,pb.near,70,220,90)+
       '</div></section>';
 
-    box.innerHTML=tabs+detail;
+    box.innerHTML=tabs+section;
     $('total').textContent='総コスト '+deck.reduce((n,x)=>n+price(x),0);
   }catch(e){
     $('err').textContent='編成描画エラー: '+(e&&e.message?e.message:e);
