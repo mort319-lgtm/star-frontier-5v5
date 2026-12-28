@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.11-card-motion
+  Version: v0.9.12-enemy-lv-history
   Updated: 2026-12-28
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦/小拠点HPバー・役割バッジ・MS顔切り抜き）
     - 防衛の反対レーン反転フリック、索敵・ターゲット固定（射程準拠＋被弾アグロ維持）
     - 制圧の拠点有利1.5倍、破壊済み拠点すり抜け、拠点・母艦のマルチターゲット低頻度弱攻撃
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
-    - 戦績・相手デッキ履歴（現在スロットへの反映対応）
+    - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv表示、現在スロットへの反映対応）
     - プレイヤー／MS／PL 個別Lv・EXP成長とステータス強化（4要素スタックバー・明度差で内訳可視化）
     - 防衛レーン移動・必殺技入力時のカードフリックモーション
 -->
@@ -16,7 +16,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.11)</title>
+<title>星界戦線 5対5 (v0.9.12)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -165,6 +165,7 @@ summary{font-weight:700;cursor:pointer}
 .hist-summary{background:var(--panel);border-radius:8px;padding:8px;font-size:13px;margin-bottom:10px;font-weight:700}
 .match-card{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:8px;font-size:12px}
 .match-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}
+.match-sub{font-size:11px;opacity:.88;margin-bottom:4px;font-weight:700}
 .badge-win{color:#15803d;font-weight:800}
 .badge-lose{color:#b91c1c;font-weight:800}
 .badge-draw{color:#a85a00;font-weight:800}
@@ -237,7 +238,7 @@ summary{font-weight:700;cursor:pointer}
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.11-card-motion';
+const APP_VERSION = 'v0.9.12-enemy-lv-history';
 const APP_UPDATED = '2026-12-28';
 
 window.addEventListener('error',e=>{
@@ -402,6 +403,7 @@ let currentAccount=normalizeAccount(loadAccounts()[currentUser]);
 let activeSlot=currentAccount.activeSlot;
 let deck=cloneDeck(currentAccount.slots[activeSlot].deck);
 let lastEnemyDeck=[];
+let lastEnemyMeta={playerLv:1,units:[]};
 
 function syncAccountState(){
   const accts=loadAccounts();
@@ -527,7 +529,18 @@ function buildEnemyDeck(){
     candidates.push({deck:chosen,score});
   }
   candidates.sort((a,b)=>b.score-a.score);
-  return candidates[Math.floor(Math.random()*Math.min(5,candidates.length))].deck;
+  const pickedDeck=candidates[Math.floor(Math.random()*Math.min(5,candidates.length))].deck;
+
+  const baseLv=currentAccount?.playerLv||1;
+  const enemyPlayerLv=Math.max(1,Math.min(MAX_LV,baseLv+Math.floor(Math.random()*3)-1));
+  const units=pickedDeck.map(([m,p])=>({
+    ms:m,
+    pl:p,
+    msLv:Math.max(1,Math.min(MAX_LV,enemyPlayerLv+Math.floor(Math.random()*3)-1)),
+    plLv:Math.max(1,Math.min(MAX_LV,enemyPlayerLv+Math.floor(Math.random()*3)-1))
+  }));
+  lastEnemyMeta={playerLv:enemyPlayerLv,units};
+  return pickedDeck;
 }
 
 let TYPES,R,C;
@@ -685,11 +698,17 @@ function recordMatch(myHp,enHp){
   }
 
   const enDeck=(lastEnemyDeck.length===5?lastEnemyDeck:DEFAULT_DECK).map(x=>[...x]);
+  const enUnits=Array.isArray(lastEnemyMeta?.units)&&lastEnemyMeta.units.length===5
+    ? lastEnemyMeta.units.map(u=>({...u}))
+    : enDeck.map(([msId,plId])=>({ms:msId,pl:plId,msLv:1,plLv:1}));
+
   acc.matches.unshift({
     at:new Date().toLocaleString('ja-JP'),
     res,myHp:a,enHp:b,pExpGain,
     myDeck:cloneDeck(deck),
-    enemyDeck:enDeck
+    enemyDeck:enDeck,
+    enemyPlayerLv:lastEnemyMeta?.playerLv||1,
+    enemyUnits:enUnits
   });
   acc.matches=acc.matches.slice(0,30);
   acc.activeSlot=activeSlot;
@@ -714,15 +733,21 @@ function openHistory(){
     $('hist-list').innerHTML=ms.map((m,idx)=>{
       const cls=m.res==='WIN'?'badge-win':m.res==='LOSE'?'badge-lose':'badge-draw';
       const label=m.res==='WIN'?'勝利':m.res==='LOSE'?'敗北':'引き分け';
-      const lines=(m.enemyDeck||[]).map(([msId,plId],i)=>{
+      const enLv=m.enemyPlayerLv||1;
+      const units=Array.isArray(m.enemyUnits)&&m.enemyUnits.length===5
+        ? m.enemyUnits
+        : (m.enemyDeck||[]).map(([msId,plId])=>({ms:msId,pl:plId,msLv:1,plLv:1}));
+      const lines=units.map((u,i)=>{
+        const msId=u.ms??0,plId=u.pl??0;
         const msObj=MS[msId]||MS[0],plObj=PL[plId]||PL[0];
-        return `<div>#${i+1} ${escapeHtml(plObj[1])} / ${escapeHtml(msObj[0])} + ${escapeHtml(plObj[1]+'・'+plObj[0])} (C${price([msId,plId])})</div>`;
+        return `<div>#${i+1} ${escapeHtml(plObj[1])} / ${escapeHtml(msObj[0])}(Lv.${u.msLv||1}) + ${escapeHtml(plObj[1]+'・'+plObj[0])}(Lv.${u.plLv||1}) (C${price([msId,plId])})</div>`;
       }).join('');
       return `<div class="match-card">
         <div class="match-top">
           <span class="${cls}">${label} ${m.myHp} - ${m.enHp}</span>
           <span>${escapeHtml(m.at||'')}</span>
         </div>
+        <div class="match-sub">相手プレイヤー Lv.${enLv}</div>
         <div class="enemy-list"><b>相手デッキ：</b>${lines}</div>
         <div class="match-actions">
           <button type="button" data-copy="${idx}">この相手デッキを現在スロットに反映</button>
