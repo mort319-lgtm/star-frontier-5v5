@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.25-ms-tune-lv10
+  Version: v0.9.26-gacha-tiered-drop
   Updated: 2026-12-28
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦グラフィック＆防衛ガード枠・小拠点HPバー・役割バッジ・MS顔切り抜き）
@@ -13,7 +13,7 @@
     - コスト＆必殺ゲージを小数点以下まで滑らかに増加表示、上部HUD・余白の詰め調整
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
     - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv・獲得ゴールド/シルバー表示、現在スロットへの反映対応）
-    - PL個別Lv・EXP成長、MSはLv1〜10強化（必要素材＝次Lv：1〜10個）＆ゴールドガチャ／シルバー＋素材強化システム
+    - PL個別Lv・EXP成長、MSはLv1〜10強化（必要素材＝次Lv：1〜10個）＆段階確率ガチャ（50%/25%/12.5%...1%）
     - 編成ステータスバー5色スタック（MS基礎・PL基礎・MS強化・PL Lv・プレイヤーLv補正）
     - 試合終了後の経験値＆ゴールド/シルバー獲得リザルト画面（スクロール不要のコンパクト2列表示）
     - 防衛レーン移動・必殺技入力時のカードフリックモーション
@@ -22,7 +22,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.25)</title>
+<title>星界戦線 5対5 (v0.9.26)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -256,6 +256,7 @@ button.big{
 .gacha-actions{display:flex;gap:8px;margin:8px 0}
 .gacha-actions button{flex:1;padding:8px;border-radius:7px;border:2px solid var(--hot);background:var(--panel);color:var(--hot);font-weight:800;font-size:13px;cursor:pointer}
 .gacha-result{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:10px;font-size:12px;border-left:4px solid var(--ok)}
+.gacha-rates{font-size:10px;opacity:.82;margin:-4px 0 8px}
 .ms-inv-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px}
 .ms-inv-card{background:var(--panel);border-radius:7px;padding:6px;border:1px solid rgba(128,128,128,.25);display:flex;flex-direction:column;gap:3px}
 .ms-inv-card.locked{opacity:.55}
@@ -352,6 +353,7 @@ button.big{
       <button type="button" id="pull-1">1回引く（3G）</button>
       <button type="button" id="pull-3">3連引く（9G）</button>
     </div>
+    <div class="gacha-rates">排出素材数：1個(50%) / 2個(25%) / 4個(12.5%) / 8個(6.25%) / 16個(3.125%) / 32個(2.125%) / 64個(1%)</div>
     <div class="gacha-result" id="gacha-result">ゴールドで新規MS/素材を獲得し、一覧からシルバー＋素材で強化できます。</div>
     <div class="ms-inv-list" id="ms-inv-list"></div>
   </div>
@@ -369,7 +371,7 @@ button.big{
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.25-ms-tune-lv10';
+const APP_VERSION = 'v0.9.26-gacha-tiered-drop';
 const APP_UPDATED = '2026-12-28';
 
 window.addEventListener('error',e=>{
@@ -429,7 +431,7 @@ for(let i=0;i<MS.length;i++) getUnitHead(i);
 
 // PLレベル＆EXP計算（MS強化はLv1〜10：必要素材＝次Lvで1〜10個）
 const MAX_LV=20, MAX_TUNE=10;
-const tuneMatCost=tune=>tune+1; // Lv0->1:1, Lv9->10:10
+const tuneMatCost=tune=>tune+1;
 const tuneSilverCost=tune=>60+tune*35;
 const reqExpForLevel=lv=>100+(lv-1)*45;
 function applyExp(entity,addExp){
@@ -695,6 +697,25 @@ function editor(){
   }catch(e){$('err').textContent='編成描画エラー: '+(e&&e.message?e.message:e)}
 }
 
+// 50%→1材, 25%→2材, 12.5%→4材, 6.25%→8材, 3.125%→16材, 2.125%→32材, 1%→64材
+const GACHA_MAT_TABLE=[
+  [0.500,1],
+  [0.250,2],
+  [0.125,4],
+  [0.0625,8],
+  [0.03125,16],
+  [0.02125,32],
+  [0.010,64]
+];
+function rollMatCount(){
+  let r=Math.random();
+  for(const [prob,cnt] of GACHA_MAT_TABLE){
+    if(r<prob)return cnt;
+    r-=prob;
+  }
+  return 1;
+}
+
 function pullMsGacha(count){
   const costGold=count*3;
   const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
@@ -703,10 +724,13 @@ function pullMsGacha(count){
   const owned=new Set(acc.msOwned),logs=[];
   for(let i=0;i<count;i++){
     const msId=Math.floor(Math.random()*MS.length);
+    const matGain=rollMatCount();
     const info=acc.msMat[msId]||{mat:0,tune:0};
-    if(!owned.has(msId)){owned.add(msId);info.mat+=1;logs.push(`【新規MS】${MS[msId][0]} + 素材1`)}
-    else{const gain=1+(Math.random()<.45?1:0);info.mat+=gain;logs.push(`素材+${gain}（${MS[msId][0]}）`)}
+    const isNew=!owned.has(msId);
+    if(isNew)owned.add(msId);
+    info.mat+=matGain;
     acc.msMat[msId]=info;
+    logs.push((isNew?'【新規】':'')+`${MS[msId][0]} 素材+${matGain}`);
   }
   acc.msOwned=[...owned].sort((a,b)=>a-b);
   lastGachaText=logs.join(' ／ ');
