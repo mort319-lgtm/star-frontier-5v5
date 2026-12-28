@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.29-max100-rematch
+  Version: v0.9.30-lucky100-gacha10
   Updated: 2026-12-28
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦グラフィック＆防衛ガード枠・小拠点HPバー・役割バッジ・MS顔切り抜き）
@@ -12,9 +12,9 @@
     - 戦闘カードに編成準拠の役割カラー・MS/PL画像・必殺可能時の下部緑発光を追加
     - コスト＆必殺ゲージを小数点以下まで滑らかに増加表示、上部HUD・余白の詰め調整
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
-    - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv・獲得ゴールド/シルバー・10倍ラッキー表示、現在スロットへの反映対応）
-    - PL個別Lv・EXP成長（MAX 100）、MSは強化Lv1〜100（必要素材＝次Lv）＆段階確率ガチャ（50%/25%/12.5%...1%）＋一覧画像対応
-    - 対戦後報酬の10%確率10倍ラッキー要素
+    - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv・獲得ゴールド/シルバー・100倍ラッキー表示、現在スロットへの反映対応）
+    - PL個別Lv・EXP成長（MAX 100）、MSは強化Lv1〜100（必要素材＝次Lv）＆段階確率ガチャ（1回/10連）＋一覧画像対応
+    - 対戦後報酬の10%確率100倍ラッキー要素（プレイヤーEXPは等倍）
     - 編成ステータスバー5色スタック（MS基礎・PL基礎・MS強化・PL Lv・プレイヤーLv補正）
     - 試合終了後の経験値＆ゴールド/シルバー獲得リザルト画面（「連続して戦う」／「編成へ進む」対応）
     - 防衛レーン移動・必殺技入力時のカードフリックモーション
@@ -23,7 +23,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.29)</title>
+<title>星界戦線 5対5 (v0.9.30)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -330,7 +330,7 @@ button.big{
 
   <details>
     <summary>遊び方</summary>
-    <p id="msg">下のカードをタップし、光っている範囲をタップすると、コストを使って出撃します。敵の小拠点を壊すと、その周りからも出撃できます。<br>共有の必殺ゲージが2以上あるとき、出撃中の機体のカードを長押しして下にドラッグすると必殺技を使います。防衛機体は長押しして左右どちらかにフリックするとコスト3で反対レーンへ移動します。<br>PLは対戦ごとに経験値で育成（MAX 100）、MSはゴールドでガチャを引き、シルバーと素材（Lv1→1材, Lv100→100材）で強化します。10%の確率で報酬10倍ラッキー！</p>
+    <p id="msg">下のカードをタップし、光っている範囲をタップすると、コストを使って出撃します。敵の小拠点を壊すと、その周りからも出撃できます。<br>共有の必殺ゲージが2以上あるとき、出撃中の機体のカードを長押しして下にドラッグすると必殺技を使います。防衛機体は長押しして左右どちらかにフリックするとコスト3で反対レーンへ移動します。<br>PLは対戦ごとに経験値で育成（MAX 100）、MSはゴールドでガチャを引き、シルバーと素材（Lv1→1材, Lv100→100材）で強化します。10%の確率で報酬100倍ラッキー（プレイヤーEXPは等倍）！</p>
   </details>
 
   <div class="meta-row">
@@ -374,7 +374,7 @@ button.big{
     <div class="hist-summary" id="gacha-summary"></div>
     <div class="gacha-actions">
       <button type="button" id="pull-1">1回引く（3G）</button>
-      <button type="button" id="pull-3">3連引く（9G）</button>
+      <button type="button" id="pull-10">10連引く（30G）</button>
     </div>
     <div class="gacha-rates">排出素材数：1個(50%) / 2個(25%) / 4個(12.5%) / 8個(6.25%) / 16個(3.125%) / 32個(2.125%) / 64個(1%)</div>
     <div class="gacha-result" id="gacha-result">ゴールドで新規MS/素材を獲得し、一覧からシルバー＋素材で強化できます。</div>
@@ -394,7 +394,7 @@ button.big{
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.29-max100-rematch';
+const APP_VERSION = 'v0.9.30-lucky100-gacha10';
 const APP_UPDATED = '2026-12-28';
 
 window.addEventListener('error',e=>{
@@ -453,7 +453,7 @@ function getUnitHead(msIndex){
 for(let i=0;i<MS.length;i++) getUnitHead(i);
 
 // PLレベル＆EXP計算（MAX 100）、MS強化（MAX 100：必要素材＝次Lvで1〜100個）
-const MAX_LV=100, MAX_TUNE=100, LUCKY_RATE=0.10, LUCKY_MULT=10;
+const MAX_LV=100, MAX_TUNE=100, LUCKY_RATE=0.10, LUCKY_MULT=100;
 const tuneMatCost=tune=>tune+1;
 const tuneSilverCost=tune=>60+tune*35;
 const reqExpForLevel=lv=>100+(lv-1)*45;
@@ -797,7 +797,7 @@ function renderGacha(){
     const own=owned.has(i),info=acc.msMat[i]||{mat:0,tune:0};
     const mCost=tuneMatCost(info.tune),sCost=tuneSilverCost(info.tune);
     const canTune=own&&info.tune<MAX_TUNE&&info.mat>=mCost&&acc.silver>=sCost;
-    const btnLabel=info.tune>=MAX_TUNE?'MAX Lv.100':`強化(${mCost}材/${sCost}S)`;
+    const btnLabel=info.tune>=MAX_TUNE?`MAX Lv.${MAX_TUNE}`:`強化(${mCost}材/${sCost}S)`;
     return`<div class="ms-inv-card ${own?'':'locked'}">
       <div class="ms-inv-thumb">${escapeHtml(m[0])}${artImg(0,i)}</div>
       <b>${escapeHtml(m[0])}</b>
@@ -812,7 +812,7 @@ $('close-gacha').onclick=()=>$('gacha-modal').classList.remove('open');
 $('gacha-modal').onclick=e=>{if(e.target===$('gacha-modal'))$('gacha-modal').classList.remove('open')};
 $('ms-inv-list').onclick=e=>{const b=e.target.closest('[data-tune]');if(b)tuneMsFromGacha(+b.getAttribute('data-tune'))};
 $('pull-1').onclick=()=>pullMsGacha(1);
-$('pull-3').onclick=()=>pullMsGacha(3);
+$('pull-10').onclick=()=>pullMsGacha(10);
 
 $('acct-select').onchange=e=>{if(loadAccounts()[e.target.value]){currentUser=e.target.value;syncAccountState();pick=0;editor()}};
 $('acct-create').onclick=()=>{
@@ -841,7 +841,8 @@ function recordMatch(myHp,enHp){
   const a=Math.max(0,myHp|0),b=Math.max(0,enHp|0),res=a===b?'DRAW':a>b?'WIN':'LOSE';
   const lucky=Math.random()<LUCKY_RATE;
   const mult=lucky?LUCKY_MULT:1;
-  const pExpGain=(res==='WIN'?120:res==='DRAW'?70:50)*mult;
+  // プレイヤー経験値はラッキー倍増に含まない
+  const pExpGain=res==='WIN'?120:res==='DRAW'?70:50;
   const goldGain=(res==='WIN'?3:res==='DRAW'?2:1)*mult;
   const silverGain=(res==='WIN'?120:res==='DRAW'?80:50)*mult;
   const plExpGain=(res==='WIN'?80:res==='DRAW'?50:35)*mult;
@@ -876,7 +877,7 @@ function recordMatch(myHp,enHp){
 function openExpResult(expInfo){
   if(!expInfo)return;
   const label=expInfo.res==='WIN'?'勝利':expInfo.res==='LOSE'?'敗北':'引き分け';
-  const luckyBadge=expInfo.lucky?'<span class="lucky-tag">★10倍 LUCKY!★</span>':'';
+  const luckyBadge=expInfo.lucky?'<span class="lucky-tag">★100倍 LUCKY!★</span>':'';
   $('exp-box').classList.toggle('lucky',!!expInfo.lucky);
   $('exp-banner').classList.toggle('lucky',!!expInfo.lucky);
   $('exp-banner').innerHTML=`${label} ${expInfo.myHp}-${expInfo.enHp} ／ +${expInfo.pExpGain} EXP ／ +${expInfo.goldGain}G ／ +${expInfo.silverGain}S${luckyBadge}`;
@@ -907,7 +908,7 @@ function openHistory(){
   $('hist-list').innerHTML=ms.length?ms.map((m,idx)=>{
     const cls=m.res==='WIN'?'badge-win':m.res==='LOSE'?'badge-lose':'badge-draw';
     const label=m.res==='WIN'?'勝利':m.res==='LOSE'?'敗北':'引き分け';
-    const luckyTag=m.lucky?'<span class="lucky-tag">10x</span>':'';
+    const luckyTag=m.lucky?'<span class="lucky-tag">100x</span>':'';
     const units=Array.isArray(m.enemyUnits)&&m.enemyUnits.length===5?m.enemyUnits:(m.enemyDeck||[]).map(([msId,plId])=>({ms:msId,pl:plId,msTune:1,plLv:1}));
     const lines=units.map((u,i)=>`<div>#${i+1} ${escapeHtml((PL[u.pl]||PL[0])[1])} / ${escapeHtml((MS[u.ms]||MS[0])[0])}(Lv.${u.msTune||0}) + ${escapeHtml((PL[u.pl]||PL[0])[1]+'・'+(PL[u.pl]||PL[0])[0])}(Lv.${u.plLv||1}) (C${price([u.ms||0,u.pl||0])})</div>`).join('');
     return`<div class="match-card"><div class="match-top"><span class="${cls}">${label} ${m.myHp} - ${m.enHp} (+${m.goldGain||0}G / +${m.silverGain||0}S)${luckyTag}</span><span>${escapeHtml(m.at||'')}</span></div><div class="match-sub">相手プレイヤー Lv.${m.enemyPlayerLv||1}</div><div class="enemy-list"><b>相手デッキ：</b>${lines}</div><div class="match-actions"><button type="button" data-copy="${idx}">この相手デッキを現在スロットに反映</button></div></div>`;
@@ -1135,7 +1136,7 @@ function finishEnd(){
   over=true;ending=false;slowMo=1;
   const[a,b]=bases,expInfo=!recorded?(recorded=true,recordMatch(a,b)):null;
   const resText=(a===b?'引き分け':a>b?'勝利':'敗北')+' '+Math.max(0,a|0)+' - '+Math.max(0,b|0);
-  $('title').textContent=expInfo?(resText+(expInfo.lucky?' ★10倍LUCKY!★':'')+'  (+'+expInfo.pExpGain+' EXP / +'+expInfo.goldGain+'G / +'+expInfo.silverGain+'S)'):resText;
+  $('title').textContent=expInfo?(resText+(expInfo.lucky?' ★100倍LUCKY!★':'')+'  (+'+expInfo.pExpGain+' EXP / +'+expInfo.goldGain+'G / +'+expInfo.silverGain+'S)'):resText;
   $('go').textContent='このデッキで対戦する';editor();openExpResult(expInfo);
 }
 
