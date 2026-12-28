@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.19-tight-hud-fast-end
+  Version: v0.9.20-smooth-gauges
   Updated: 2026-12-28
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦/小拠点HPバー・役割バッジ・MS顔切り抜き）
@@ -10,7 +10,7 @@
     - 戦艦・拠点・MS 破壊時の爆発エフェクト＆撃破スローモーション（短縮版）後にリザルト遷移
     - MS出撃時の母艦ポッド高速射出＆到着まで完全無敵（索敵・攻撃対象外）・着弾後始動
     - 戦闘カードに編成準拠の役割カラー・MS/PL画像・必殺可能時の下部緑発光を追加
-    - コスト＆必殺ゲージをフィールドとデッキの間に配置、上部HUD・余白の詰め調整
+    - コスト＆必殺ゲージを小数点以下まで滑らかに増加表示、上部HUD・余白の詰め調整
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
     - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv表示、現在スロットへの反映対応）
     - プレイヤー／MS／PL 個別Lv・EXP成長とステータス強化（4要素スタックバー・明度差で内訳可視化）
@@ -21,7 +21,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.19)</title>
+<title>星界戦線 5対5 (v0.9.20)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -67,13 +67,20 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
 .g-cost{flex:1.15;display:flex;flex-direction:column;gap:1px}
 .g-cost-top{display:flex;justify-content:space-between;color:var(--me)}
 .g-track{height:6px;background:rgba(128,128,128,.22);border-radius:999px;overflow:hidden}
-.g-track i{display:block;height:100%;background:var(--me);transition:width .12s linear}
+.g-track i{display:block;height:100%;background:var(--me);transition:width .08s linear}
 .g-sp{flex:1;display:flex;flex-direction:column;gap:1px}
 .g-sp-top{display:flex;justify-content:space-between;color:var(--hot)}
 .g-pips{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
-.g-pips span{height:6px;border-radius:2px;background:rgba(128,128,128,.25);border:1px solid rgba(128,128,128,.35)}
-.g-pips span.on{background:var(--hot);border-color:var(--hot)}
-.g-pips span.ready{background:var(--ok);border-color:var(--ok)}
+.g-pips span{
+  position:relative;height:6px;border-radius:2px;overflow:hidden;
+  background:rgba(128,128,128,.25);border:1px solid rgba(128,128,128,.35);
+}
+.g-pips span i{
+  display:block;height:100%;width:var(--fill,0%);
+  background:var(--hot);transition:width .08s linear;
+}
+.g-pips span.ready{border-color:var(--ok)}
+.g-pips span.ready i{background:var(--ok)}
 #sp-tip{
   flex:0 0 auto;max-width:112px;font-size:10px;line-height:1.1;
   padding:2px 6px;border-radius:5px;background:rgba(128,128,128,.14);text-align:center;
@@ -272,11 +279,11 @@ button.big{
 <canvas id="c" width="360" height="520"></canvas>
 <div id="gauge-bar">
   <div class="g-cost">
-    <div class="g-cost-top"><span>コスト</span><span id="cost-txt">10 / 25</span></div>
+    <div class="g-cost-top"><span>コスト</span><span id="cost-txt">10.0 / 25</span></div>
     <div class="g-track"><i id="cost-fill" style="width:40%"></i></div>
   </div>
   <div class="g-sp">
-    <div class="g-sp-top"><span>必殺</span><span id="sp-txt">0 / 5</span></div>
+    <div class="g-sp-top"><span>必殺</span><span id="sp-txt">0.0 / 5</span></div>
     <div class="g-pips" id="sp-pips"></div>
   </div>
   <div id="sp-tip">下:必殺</div>
@@ -345,7 +352,7 @@ button.big{
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.19-tight-hud-fast-end';
+const APP_VERSION = 'v0.9.20-smooth-gauges';
 const APP_UPDATED = '2026-12-28';
 
 window.addEventListener('error',e=>{
@@ -1082,17 +1089,18 @@ function draw(){
 }
 
 function renderGaugeHud(){
-  const cVal=cost[0]|0,gVal=gauge[0]|0,sec=Math.max(0,Math.ceil(time));
+  const cVal=Math.min(25,cost[0]),gVal=Math.min(5,gauge[0]),sec=Math.max(0,Math.ceil(time));
   $('my').textContent='自軍 '+Math.max(0,bases[0]|0);
   $('en').textContent='敵軍 '+Math.max(0,bases[1]|0);
   $('time').textContent='残り '+sec+'秒';
   $('time').classList.toggle('warn',sec<=15);
-  $('cost-txt').textContent=cVal+' / 25';
-  $('cost-fill').style.width=Math.min(100,cost[0]/25*100)+'%';
-  $('sp-txt').textContent=gVal+' / 5';
+  $('cost-txt').textContent=cVal.toFixed(1)+' / 25';
+  $('cost-fill').style.width=Math.min(100,cVal/25*100)+'%';
+  $('sp-txt').textContent=gVal.toFixed(1)+' / 5';
   $('sp-pips').innerHTML=[0,1,2,3,4].map(k=>{
-    const on=k<gVal,ready=on&&gVal>=2;
-    return'<span class="'+(ready?'ready':on?'on':'')+'"></span>';
+    const fill=Math.max(0,Math.min(1,gVal-k))*100;
+    const ready=gVal>=2&&k<(gVal|0);
+    return'<span class="'+(ready?'ready':'')+'" style="--fill:'+fill.toFixed(1)+'%"><i></i></span>';
   }).join('');
   $('sp-tip').textContent=ending?'撃破演出中':(performance.now()<tipEnd?tip:'下:必殺');
 }
