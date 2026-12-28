@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.42-edge-range-offset
+  Version: v0.9.43-snappy-combat
   Updated: 2026-12-29
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.42)</title>
+<title>星界戦線 5対5 (v0.9.43)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -185,7 +185,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.42-edge-range-offset';
+const APP_VERSION = 'v0.9.43-snappy-combat';
 const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
@@ -268,7 +268,7 @@ const STORY_STAGES=[
   {name:'第5話：巨神要塞決戦',enemyLv:40,enemyTune:38,deck:[[13,11],[12,5],[11,0],[10,3],[8,10]]}
 ];
 
-const MAX_LV=100, MAX_TUNE=100, LUCKY_RATE=0.10, LUCKY_MULT=100, DMG_SCALE=0.045;
+const MAX_LV=100, MAX_TUNE=100, LUCKY_RATE=0.10, LUCKY_MULT=100, DMG_SCALE=0.072;
 const tuneMatCost=tune=>tune+1;
 const tuneSilverCost=tune=>60+tune*35;
 const reqExpForLevel=lv=>100+(lv-1)*45;
@@ -586,7 +586,7 @@ function step(dt){
     for(const p of P){if(p.hp<=0)continue;p.cool=(p.cool||0)-dt;if(p.cool>0)continue;const foes=U.filter(v=>v.team!==p.team&&!v.down&&!v.launch&&edgeDistToPoint(v,p,18)<=BASE_RANGE);if(foes.length){p.cool=BASE_INTERVAL;for(const v of foes){hurt(v,POST_DMG,null);fx.push({a:{x:p.x,y:p.y},x:v.x,y:v.y,l:.18,w:1.5,team:p.team})}}}
     for(const t of[0,1]){if(bases[t]<=0)continue;baseCool[t]=(baseCool[t]||0)-dt;if(baseCool[t]>0)continue;const mPos={x:180,y:t?12:508},foes=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&edgeDistToPoint(v,mPos,26)<=BASE_RANGE);if(foes.length){baseCool[t]=BASE_INTERVAL;for(const v of foes){hurt(v,MOTHERSHIP_DMG,null);fx.push({a:mPos,x:v.x,y:v.y,l:.22,w:2,team:t})}}}
     for(const u of U){
-      const T=TYPES[u.t],r=mainRange(u),spdPx=24+T[6]*.24;
+      const T=TYPES[u.t],r=mainRange(u),spdPx=28+T[6]*.28;
       if(u.down){if(u.down>0){const redeployMul=(!u.team&&T[16]==='redeploy_half'&&T[14]>=30)?1.8:1;u.down-=dt*redeployMul;if(u.down<=0){u.down=-1;u.lock=null;u.aggro=false;u.moveLane=false;u.launch=null}}continue}
       if(u.launch){u.launch.t+=dt;const p=Math.min(1,u.launch.t/u.launch.dur),ease=1-Math.pow(1-p,3);u.x=u.launch.sx+(u.launch.tx-u.launch.sx)*ease;u.y=u.launch.sy+(u.launch.ty-u.launch.sy)*ease;if(p>=1){u.x=u.launch.tx;u.y=u.launch.ty;u.tx=u.x;u.ty=u.y;u.cool=Math.max(u.cool,.25);u.launch=null;if(!u.summonUsed&&T[15]==='summon'&&T[13]>=25){u.summonUsed=true;const sup=U.find(v=>v.team===u.team&&v.i!==u.i&&v.down>0&&R[v.t]==='殲滅');if(sup){sup.down=0;sup.hp=Math.round(TYPES[sup.t][2]*.5);sup.lane=u.lane;sup.x=u.x+18;sup.y=u.y;sup.tx=sup.x;sup.ty=sup.y}}}continue}
       const lo=u.lane?195:12,hi=u.lane?348:165,homeY=u.team?60:460,laneCenterX=u.lane?295:65;let tx=u.tx,ty=u.ty;
@@ -599,9 +599,9 @@ function step(dt){
       u.cool-=dt;if(u.cool>0)continue;if(!validLock(u)){u.lock=null;u.aggro=false}
       let f=null;if(R[u.t]!=='制圧'){if(u.lock){if(u.aggro||canScanArea(u,u.lock))f=u.lock}else{const near=U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&(R[u.t]!=='防衛'||withinDefenseLeash(u,v))&&canScanArea(u,v)).sort((a,b)=>edgeDist(u,a)-edgeDist(u,b))[0];if(near){u.lock=near;u.aggro=false;f=near}}}
       const by=u.team?502:18,s=P.find(p=>p.team!==u.team&&p.hp>0&&canScanArea(u,p)&&edgeDistToPoint(u,p,18)<=r),isAoe=T[15]==='aoe'&&T[13]>=25;
-      if(f&&edgeDist(u,f)<=r){const baseD=(edgeDist(u,f)<=38?T[4]:T[3])*adv(u,f);hurt(f,baseD,u);if(isAoe)for(const sub of U)if(sub!==f&&sub.team!==u.team&&!sub.down&&!sub.launch&&edgeDist(f,sub)<=56)hurt(sub,baseD*.55,u);fx.push({a:u,x:f.x,y:f.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
-      else if(s){const baseD=(edgeDistToPoint(u,s,18)<=46?T[4]:T[3])*guard(s.team,d=>edgeDistToPoint(d,s,18)<90)*siegeAdv(u);s.hp=Math.max(0,s.hp-Math.round(baseD*DMG_SCALE));checkPostBreak(s);if(isAoe)for(const sub of U)if(sub.team!==u.team&&!sub.down&&!sub.launch&&edgeDistToPoint(sub,s,18)<=56)hurt(sub,baseD*.45,u);fx.push({a:u,x:s.x,y:s.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
-      else if(canScanArea(u,{x:180,y:by})&&edgeDistToPoint(u,{x:180,y:by},26)<=r){bases[1-u.team]=Math.max(0,bases[1-u.team]-Math.round((edgeDistToPoint(u,{x:180,y:by},26)<=46?T[4]:T[3])*DMG_SCALE*guard(1-u.team,d=>Math.abs(d.y-by)<90)*siegeAdv(u)));triggerShipBreaks();fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,140/spdPx))}
+      if(f&&edgeDist(u,f)<=r){const baseD=(edgeDist(u,f)<=38?T[4]:T[3])*adv(u,f);hurt(f,baseD,u);if(isAoe)for(const sub of U)if(sub!==f&&sub.team!==u.team&&!sub.down&&!sub.launch&&edgeDist(f,sub)<=64)hurt(sub,baseD*.72,u);fx.push({a:u,x:f.x,y:f.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.42,Math.min(1.25,115/spdPx))}
+      else if(s){const baseD=(edgeDistToPoint(u,s,18)<=46?T[4]:T[3])*guard(s.team,d=>edgeDistToPoint(d,s,18)<90)*siegeAdv(u);s.hp=Math.max(0,s.hp-Math.round(baseD*DMG_SCALE));checkPostBreak(s);if(isAoe)for(const sub of U)if(sub.team!==u.team&&!sub.down&&!sub.launch&&edgeDistToPoint(sub,s,18)<=64)hurt(sub,baseD*.6,u);fx.push({a:u,x:s.x,y:s.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.42,Math.min(1.25,115/spdPx))}
+      else if(canScanArea(u,{x:180,y:by})&&edgeDistToPoint(u,{x:180,y:by},26)<=r){bases[1-u.team]=Math.max(0,bases[1-u.team]-Math.round((edgeDistToPoint(u,{x:180,y:by},26)<=46?T[4]:T[3])*DMG_SCALE*guard(1-u.team,d=>Math.abs(d.y-by)<90)*siegeAdv(u)));triggerShipBreaks();fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});u.cool=Math.max(.42,Math.min(1.25,115/spdPx))}
     }
     const A=U.filter(u=>!u.down&&!u.launch),maxPush=220*dt;
     for(let i=0;i<A.length;i++){const a=A[i],rA=unitRadius(a);for(let j=i+1;j<A.length;j++){const b=A[j],rB=unitRadius(b);if(!sees(a,b))continue;const minGap=rA+rB+8;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=minGap)continue;if(!d){dx=1;dy=0;d=1}const push=Math.min(maxPush,(minGap-d)*.55)/d;if(!a.moveLane){a.x-=dx*push;a.y-=dy*push}if(!b.moveLane){b.x+=dx*push;b.y+=dy*push}}}
