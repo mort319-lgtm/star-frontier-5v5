@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.39-ab-deck-layout
+  Version: v0.9.40-ab01-rarity4
   Updated: 2026-12-29
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.39)</title>
+<title>星界戦線 5対5 (v0.9.40)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -51,7 +51,13 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
 .card.drag{border-color:var(--me);transform:scale(1.05)}.card.flick-left{transform:translateX(-14px) rotate(-3deg)}.card.flick-right{transform:translateX(14px) rotate(3deg)}.card.flick-down{transform:translateY(12px) scale(.97)}.card.flick-deny{transform:translateX(-5px)}
 .card .hp-bar{display:block;height:5px;background:rgba(0,0,0,.22);margin-top:auto}.card .hp-bar i{display:block;height:100%;background:var(--me)}.card.sp-ready .hp-bar{height:7px;background:#bbf7d0}.card.sp-ready .hp-bar i{background:var(--ok)}
 
-/* 編成画面（縦画面デッキシミュレーター参考レイアウト） */
+/* レアリティカラーバッジ（C:白 / R:青 / SR:紫 / SSR:赤） */
+.rar-badge{display:inline-block;padding:0 5px;border-radius:4px;font-size:10px;font-weight:900;line-height:1.3;border:1px solid rgba(0,0,0,.2)}
+.rar-C{background:#f8fafc;color:#334155;border-color:#cbd5e1}
+.rar-R{background:#3b82f6;color:#fff;border-color:#1d4ed8}
+.rar-SR{background:#9333ea;color:#fff;border-color:#6b21a8}
+.rar-SSR{background:#dc2626;color:#fff;border-color:#991b1b}
+
 #ov{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,460px);background:var(--bg);display:block;padding:10px 8px 24px;line-height:1.45;overflow-y:auto;touch-action:auto;z-index:20}
 #ov h1{margin:0 0 6px;font-size:21px}summary{font-weight:700;cursor:pointer}
 .acct,.slot-bar,.lv-box,.mode-box{background:var(--panel);border-radius:8px;padding:7px 8px;margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;border:1px solid rgba(128,128,128,.16)}
@@ -81,11 +87,8 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
 .ab-lv-pill{padding:3px 7px;border-radius:5px;background:var(--bg);border:1px solid rgba(128,128,128,.35);font-size:11px;font-weight:800;white-space:nowrap}
 .ab-stat-table{display:flex;flex-direction:column;gap:5px;background:var(--bg);padding:6px;border-radius:6px;border:1px solid rgba(128,128,128,.2)}
 .ab-stat-row{display:grid;grid-template-columns:46px 1fr 44px;gap:6px;align-items:center;font-size:11px}
-.ab-stat-lbl{font-weight:800}
-.ab-stat-num{text-align:right;font-weight:900;font-variant-numeric:tabular-nums}
-.ab-sub-nums{font-size:9px;opacity:.8;margin-bottom:1px;font-variant-numeric:tabular-nums}
-.stack-bar{display:flex;height:8px;background:rgba(128,128,128,.22);border-radius:3px;overflow:hidden}
-.stack-bar span{display:block;height:100%;transition:width .2s ease}
+.ab-stat-lbl{font-weight:800}.ab-stat-num{text-align:right;font-weight:900;font-variant-numeric:tabular-nums}.ab-sub-nums{font-size:9px;opacity:.8;margin-bottom:1px;font-variant-numeric:tabular-nums}
+.stack-bar{display:flex;height:8px;background:rgba(128,128,128,.22);border-radius:3px;overflow:hidden}.stack-bar span{display:block;height:100%;transition:width .2s ease}
 .ab-meta-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 8px 8px;font-size:11px}
 .ab-meta-cell{background:var(--bg);border-radius:6px;padding:4px 6px;border:1px solid rgba(128,128,128,.2);text-align:center;font-weight:700}
 .ab-skills{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 8px;font-size:10px}
@@ -117,8 +120,13 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 .gacha-drop-outer.tier-64{border:none;padding:3px;background:conic-gradient(from var(--aura-deg,0deg),#ff3b30,#ff9500,#ffcc00,#34c759,#00c7be,#007aff,#af52de,#ff2d55,#ff3b30);box-shadow:0 0 14px rgba(255,255,255,.45),0 0 22px rgba(175,82,222,.7),0 0 28px rgba(0,199,190,.55);animation:rainbowSpin 2.4s linear infinite}.gacha-drop-outer.tier-64 .gacha-drop-chip{border:2px solid #fff3b0;background:rgba(12,20,36,.92);color:#fff}
 @keyframes rainbowSpin{0%{filter:hue-rotate(0deg)}100%{filter:hue-rotate(360deg)}}
 .gacha-drop-thumb{width:28px;height:28px;border-radius:4px;overflow:hidden;position:relative;background:rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff;flex-shrink:0}.gacha-drop-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0}.gacha-drop-thumb img.ok{opacity:1}
-.gacha-rates{font-size:10px;opacity:.82;margin:-4px 0 8px}.ms-inv-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px}.ms-inv-card{background:var(--panel);border-radius:7px;padding:6px;border:1px solid rgba(128,128,128,.25);display:flex;flex-direction:column;gap:4px}
-.ms-inv-card.rarity-SSR{border-color:#eab308;box-shadow:0 0 8px rgba(234,179,8,.35)}.ms-inv-card.rarity-SR{border-color:#a855f7}.ms-inv-card.locked{opacity:.62}
+.gacha-rates{font-size:10px;opacity:.82;margin:-4px 0 8px}.ms-inv-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px}
+.ms-inv-card{background:var(--panel);border-radius:7px;padding:6px;border:2px solid #cbd5e1;display:flex;flex-direction:column;gap:4px}
+.ms-inv-card.rarity-C{border-color:#cbd5e1}
+.ms-inv-card.rarity-R{border-color:#3b82f6;box-shadow:0 0 6px rgba(59,130,246,.22)}
+.ms-inv-card.rarity-SR{border-color:#9333ea;box-shadow:0 0 8px rgba(147,51,234,.28)}
+.ms-inv-card.rarity-SSR{border-color:#dc2626;box-shadow:0 0 10px rgba(220,38,38,.35)}
+.ms-inv-card.locked{opacity:.62}
 .ms-inv-thumb{height:58px;border-radius:5px;overflow:hidden;position:relative;background:rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:11px}.ms-inv-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0}.ms-inv-thumb img.ok{opacity:1}
 .g-tune-btn{margin-top:auto;padding:4px 6px;border-radius:5px;border:1px solid var(--silver);background:var(--bg);color:var(--ink);font-size:10px;font-weight:800;cursor:pointer}.g-tune-btn:disabled{opacity:.45;cursor:default}
 #boot-err{position:fixed;top:6px;left:6px;right:6px;z-index:99;background:#7f1d1d;color:#fff;padding:8px;border-radius:6px;font-size:12px;white-space:pre-wrap;display:none}
@@ -157,7 +165,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">射程は0〜100段階調整。タイムアップは母艦＋小拠点の合計HP（1600基準）。MS強化・PL育成はMAXで基礎の2倍（MS上限1000 / PL上限500）。10%で報酬100倍ラッキー（プレイヤーEXPは等倍）。</p></details>
+  <details><summary>遊び方</summary><p id="msg">AB01収録基準の4レアリティ（C白 / R青 / SR紫 / SSR赤）。射程は0〜100段階調整。タイムアップは母艦＋小拠点の合計HP（1600基準）。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -179,7 +187,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <div class="gacha-head"><h2 id="gacha-title">MSガチャ・強化</h2><button type="button" id="close-gacha">閉じる</button></div>
     <div class="hist-summary" id="gacha-summary"></div>
     <div class="gacha-actions"><button type="button" id="pull-1">1回引く（3G）</button><button type="button" id="pull-10">10連引く（30G）</button></div>
-    <div class="gacha-rates">レアリティ：R(78%) / SR(17%) / SSR(5%) ／ 素材：1〜64個（1%まで）</div>
+    <div class="gacha-rates">レア：C白(52%) / R青(30%) / SR紫(14%) / SSR赤(4%) ／ 素材：1〜64個（1%まで）</div>
     <div class="gacha-result" id="gacha-result">ゴールドで新規MS/素材を獲得し、一覧からシルバー＋素材で強化できます。</div>
     <div class="ms-inv-list" id="ms-inv-list"></div>
   </div>
@@ -194,7 +202,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.39-ab-deck-layout';
+const APP_VERSION = 'v0.9.40-ab01-rarity4';
 const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
@@ -204,20 +212,21 @@ window.addEventListener('error',e=>{
 
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
 
+// AB01収録基準: [名称(0), コスト(1), HP(2), 遠攻(3), 近攻(4), 射程0-100(5), 機動(6), 必殺(7), 接近フラグ(8), サイズ(9), レア(C/R/SR/SSR)(10), スキル(11)]
 const MS=[
-  ['遠距離・低',1,240,260,90,72,110,85,0,'M','R','none'],
-  ['遠距離・高',4,390,450,160,92,150,140,0,'L','R','aoe'],
-  ['近距離・低',1,280,110,270,26,125,90,1,'M','R','none'],
-  ['近距離・高',4,450,180,430,30,145,145,1,'L','R','aoe'],
-  ['高機動・低',1,220,140,210,32,190,80,1,'S','R','none'],
-  ['高機動・高',4,340,290,320,48,235,125,0,'S','R','siege'],
-  ['耐久・低',2,490,110,170,28,95,85,1,'L','R','none'],
-  ['耐久・高',4,500,190,260,44,110,125,0,'L','R','heal'],
-  ['支援型・中',3,410,320,180,68,155,120,0,'M','SR','heal'],
-  ['強襲型・中',3,400,280,380,36,195,135,1,'M','SR','summon'],
-  ['砲撃型・中',3,430,480,170,86,125,155,0,'L','SR','aoe'],
-  ['蒼穹SSR',5,495,495,310,82,210,185,0,'L','SSR','heal'],
-  ['紅蓮SSR',5,500,320,500,38,245,205,1,'L','SSR','summon'],
+  ['遠距離・低',1,190,210,70,70,110,80,0,'M','C','none'],
+  ['近距離・低',1,220,90,210,24,130,85,1,'M','C','none'],
+  ['高機動・低',1,180,120,170,30,175,75,1,'S','C','none'],
+  ['耐久・低',2,310,90,140,26,95,80,1,'L','C','none'],
+  ['遠距離・高',4,310,360,120,88,145,130,0,'L','R','aoe'],
+  ['近距離・高',4,350,140,340,28,150,135,1,'L','R','aoe'],
+  ['高機動・高',4,280,230,260,46,225,120,0,'S','R','siege'],
+  ['耐久・高',4,420,160,220,42,115,120,0,'L','R','heal'],
+  ['支援型・中',3,340,280,160,68,160,125,0,'M','SR','heal'],
+  ['強襲型・中',3,330,240,330,36,205,135,1,'M','SR','summon'],
+  ['砲撃型・中',3,360,420,140,86,130,155,0,'L','SR','aoe'],
+  ['蒼穹SSR',5,460,460,280,84,220,190,0,'L','SSR','heal'],
+  ['紅蓮SSR',5,480,300,480,38,245,210,1,'L','SSR','summon'],
   ['巨神要塞LL',8,1000,520,420,90,120,260,0,'BOSS_LL','SSR','aoe']
 ];
 const MS_SKILL_TEXT={none:'Lv25: 基礎安定',aoe:'Lv25: 攻撃が範囲化',summon:'Lv25: 出撃時 殲滅機召喚',heal:'Lv25: 周辺味方MS定期回復',siege:'Lv25: 拠点ダメージ+30%'};
@@ -233,7 +242,7 @@ const PL=PL_BASE.concat(PL_EXTRA).map((row,idx)=>[...row,['l_boost','redeploy_ha
 const PL_SKILL_TEXT={l_boost:'Lv30: L/LL搭乗時 最終ステ+10%',redeploy_half:'Lv30: 再出撃時間 半減',cost_regen:'Lv30: コスト回復+12%',sp_boost:'Lv30: 必殺威力+15%'};
 
 const ART=[
-  ['UNIT-01','UNIT-02','UNIT-03','UNIT-04','UNIT-05','UNIT-06','UNIT-07','UNIT-08','UNIT-09','UNIT-10','UNIT-11','UNIT-12','UNIT-13','UNIT-14'],
+  ['UNIT-01','UNIT-03','UNIT-05','UNIT-07','UNIT-02','UNIT-04','UNIT-06','UNIT-08','UNIT-09','UNIT-10','UNIT-11','UNIT-12','UNIT-13','UNIT-14'],
   ['PL-01','PL-02','PL-03','PL-04','PL-05','PL-06','PL-07','PL-08','PL-09','PL-10','PL-11','PL-12','PL-13','PL-14','PL-15']
 ];
 const artImg=(j,n)=>{const f=ART[j]&&ART[j][n];return f?'<img alt="" src="art/'+encodeURIComponent(f)+'.png" onload="this.classList.add(\'ok\')" onerror="this.remove()">':''};
@@ -252,9 +261,9 @@ function getUnitHead(msIndex){
 for(let i=0;i<MS.length;i++) getUnitHead(i);
 
 const STORY_STAGES=[
-  {name:'第1話：前哨宙域の哨戒隊',enemyLv:1,enemyTune:1,deck:[[0,0],[2,5],[6,10],[4,8],[0,3]]},
-  {name:'第2話：補給線防衛網',enemyLv:5,enemyTune:4,deck:[[2,5],[6,10],[8,2],[5,1],[1,0]]},
-  {name:'第3話：機動打撃群',enemyLv:12,enemyTune:10,deck:[[4,8],[9,5],[10,0],[7,11],[3,6]]},
+  {name:'第1話：前哨宙域の哨戒隊',enemyLv:1,enemyTune:1,deck:[[0,0],[1,5],[3,10],[2,8],[0,3]]},
+  {name:'第2話：補給線防衛網',enemyLv:5,enemyTune:4,deck:[[1,5],[3,10],[8,2],[6,1],[4,0]]},
+  {name:'第3話：機動打撃群',enemyLv:12,enemyTune:10,deck:[[2,8],[9,5],[10,0],[7,11],[5,6]]},
   {name:'第4話：蒼穹の精鋭',enemyLv:24,enemyTune:22,deck:[[11,0],[9,5],[10,3],[7,10],[8,2]]},
   {name:'第5話：巨神要塞決戦',enemyLv:40,enemyTune:38,deck:[[13,11],[12,5],[11,0],[10,3],[8,10]]}
 ];
@@ -269,7 +278,7 @@ function normalizeMsOwned(raw,deckSlots){const set=new Set(Array.isArray(raw)?ra
 function normalizeMsMat(raw){const o={};for(let i=0;i<MS.length;i++){const e=raw&&raw[i];if(typeof e==='number')o[i]={mat:Math.max(0,e|0),tune:0};else o[i]={mat:Math.max(0,Number.isInteger(e?.mat)?e.mat:0),tune:Math.max(0,Math.min(MAX_TUNE,Number.isInteger(e?.tune)?e.tune:0))}}return o}
 
 const ACCT_KEY='sf5_accounts_v1', CUR_KEY='sf5_cur_user_v1', MAX_SLOTS=3;
-const DEFAULT_DECK=[[4,6],[3,5],[7,11],[1,0],[5,2]];
+const DEFAULT_DECK=[[2,6],[5,5],[7,11],[4,0],[6,2]];
 const cloneDeck=d=>d.map(x=>[...x]);
 const validDeck=d=>Array.isArray(d)&&d.length===5&&d.every(x=>Array.isArray(x)&&Number.isInteger(x[0])&&Number.isInteger(x[1])&&MS[x[0]]&&PL[x[1]]);
 
@@ -366,11 +375,11 @@ function editor(){
   try{
     $('err').textContent='';renderAccountAndSlots();
     const box=$('deck'),roleCol={'殲滅':'var(--c1)','制圧':'var(--c2)','防衛':'var(--c3)'},ownedSet=new Set(currentAccount.msOwned||[]);
-    const msOpts=(sel)=>MS.map((x,n)=>{if(x[9]==='BOSS_LL'&&!ownedSet.has(n))return'';const info=currentAccount.msMat?.[n]||{mat:0,tune:0};const own=ownedSet.has(n);return'<option value="'+n+'"'+(n===sel?' selected':'')+(own?'':' disabled')+'>['+(x[10]||'R')+'] '+x[0]+' ['+(x[9]||'M')+'] [Lv.'+info.tune+']'+(own?'':' (未所持)')+'</option>'}).join('');
+    const msOpts=(sel)=>MS.map((x,n)=>{if(x[9]==='BOSS_LL'&&!ownedSet.has(n))return'';const info=currentAccount.msMat?.[n]||{mat:0,tune:0};const own=ownedSet.has(n);return'<option value="'+n+'"'+(n===sel?' selected':'')+(own?'':' disabled')+'>['+(x[10]||'C')+'] '+x[0]+' ['+(x[9]||'M')+'] [Lv.'+info.tune+']'+(own?'':' (未所持)')+'</option>'}).join('');
     const plOpts=(sel)=>PL.map((x,n)=>{const lv=currentAccount.plProg?.[n]?.lv||1;return'<option value="'+n+'"'+(n===sel?' selected':'')+'>'+x[1]+'・'+x[0]+' (Lv.'+lv+')</option>'}).join('');
     const tabs='<div class="tabs">'+deck.map((d,k)=>'<button type="button" data-s="'+k+'" class="'+(k===pick?'on':'')+'" style="--role:'+roleCol[PL[d[1]][1]]+'"><span class="thumb">'+artLabel(0,d[0])+artImg(0,d[0])+'</span><span class="thumb">'+artLabel(1,d[1])+artImg(1,d[1])+'</span><small>'+PL[d[1]][1]+' '+price(d)+'</small></button>').join('')+'</div>';
 
-    const d=deck[pick],a=MS[d[0]],b=PL[d[1]],T=stats(d,true),mb=getMsBonus(d[0],true),pb=getPlBonus(d[1],true);
+    const d=deck[pick],a=MS[d[0]],b=PL[d[1]],T=stats(d,true),mb=getMsBonus(d[0],true),pb=getPlBonus(d[1],true),rar=a[10]||'C';
     const bar5=(msBase,plBase,msTuneAdd,plLvAdd,pLvAdd,max,hue,sat)=>{
       const pct=v=>Math.max(0,Math.min(100,v/max*100));
       return'<div class="stack-bar"><span style="width:'+pct(msBase)+'%;background:hsl('+hue+' '+sat+'% 38%)"></span><span style="width:'+pct(plBase)+'%;background:hsl('+hue+' '+sat+'% 50%)"></span><span style="width:'+pct(msTuneAdd)+'%;background:hsl('+hue+' '+sat+'% 62%)"></span><span style="width:'+pct(plLvAdd)+'%;background:hsl('+hue+' '+sat+'% 74%)"></span><span style="width:'+pct(pLvAdd)+'%;background:hsl('+hue+' '+sat+'% 86%)"></span></div>';
@@ -378,10 +387,7 @@ function editor(){
     const statRow=(lbl,msB,plB,msA,plA,pA,max,hue,sat)=>`
       <div class="ab-stat-row">
         <div class="ab-stat-lbl">${lbl}</div>
-        <div>
-          <div class="ab-sub-nums">${msB}+${plB}+${msA}+${plA}+${pA}</div>
-          ${bar5(msB,plB,msA,plA,pA,max,hue,sat)}
-        </div>
+        <div><div class="ab-sub-nums">${msB}+${plB}+${msA}+${plA}+${pA}</div>${bar5(msB,plB,msA,plA,pA,max,hue,sat)}</div>
         <div class="ab-stat-num">${msB+plB+msA+plA+pA}</div>
       </div>`;
 
@@ -411,7 +417,7 @@ function editor(){
           </div>
         </div>
         <div class="ab-meta-strip">
-          <div class="ab-meta-cell">レア: <b>${a[10]||'R'}</b></div>
+          <div class="ab-meta-cell">レア: <span class="rar-badge rar-${rar}">${rar}</span></div>
           <div class="ab-meta-cell">射程: <b>${T[5]}/100</b></div>
           <div class="ab-meta-cell">SP威力: <b>${T[7]}</b></div>
         </div>
@@ -428,7 +434,14 @@ function editor(){
 
 const GACHA_MAT_TABLE=[[0.500,1],[0.250,2],[0.125,4],[0.0625,8],[0.03125,16],[0.02125,32],[0.010,64]];
 function rollMatCount(){let r=Math.random();for(const[p,c]of GACHA_MAT_TABLE){if(r<p)return c;r-=p}return 1}
-function rollMsPoolByRarity(){const roll=Math.random(),rar=roll<.05?'SSR':roll<.22?'SR':'R';const pool=MS.map((m,i)=>({m,i})).filter(x=>x.m[9]!=='BOSS_LL'&&x.m[10]===rar);const pickList=pool.length?pool:MS.map((m,i)=>({m,i})).filter(x=>x.m[9]!=='BOSS_LL');return pickList[Math.floor(Math.random()*pickList.length)].i}
+// C白(52%) / R青(30%) / SR紫(14%) / SSR赤(4%)
+function rollMsPoolByRarity(){
+  const roll=Math.random();
+  const rar=roll<0.04?'SSR':roll<0.18?'SR':roll<0.48?'R':'C';
+  const pool=MS.map((m,i)=>({m,i})).filter(x=>x.m[9]!=='BOSS_LL'&&x.m[10]===rar);
+  const pickList=pool.length?pool:MS.map((m,i)=>({m,i})).filter(x=>x.m[9]!=='BOSS_LL');
+  return pickList[Math.floor(Math.random()*pickList.length)].i;
+}
 function pullMsGacha(count){
   const costGold=count*3,accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
   if(acc.gold<costGold){lastGachaMessage=`ゴールドが足りません（必要:${costGold}G / 所持:${acc.gold}G）`;lastGachaDrops=[];renderGacha();return}
@@ -446,9 +459,9 @@ function tuneMsFromGacha(msId){
 function renderGacha(){
   const acc=normalizeAccount(loadAccounts()[currentUser]),owned=new Set(acc.msOwned);
   $('gacha-summary').textContent=`${currentUser}：${acc.gold}G ／ ${acc.silver}S ／ 解放MS ${acc.msOwned.length}/${MS.length}`;
-  const dropsHtml=lastGachaDrops.length?'<div class="gacha-drops">'+lastGachaDrops.map(d=>{const tier=d.matGain>=64?'tier-64':d.matGain>=32?'tier-32':d.matGain>=16?'tier-16':'';const label=d.matGain<0?`強化-${Math.abs(d.matGain)}材`:`${d.isNew?'【新規】':''}+${d.matGain}材`;return`<div class="gacha-drop-outer ${tier}"><div class="gacha-drop-chip"><span class="gacha-drop-thumb">${artLabel(0,d.msId)}${artImg(0,d.msId)}</span><span>[${MS[d.msId][10]}] ${escapeHtml(MS[d.msId][0])} ${label}</span></div></div>`}).join('')+'</div>':'';
+  const dropsHtml=lastGachaDrops.length?'<div class="gacha-drops">'+lastGachaDrops.map(d=>{const rar=MS[d.msId][10]||'C';const tier=d.matGain>=64?'tier-64':d.matGain>=32?'tier-32':d.matGain>=16?'tier-16':'';const label=d.matGain<0?`強化-${Math.abs(d.matGain)}材`:`${d.isNew?'【新規】':''}+${d.matGain}材`;return`<div class="gacha-drop-outer ${tier}"><div class="gacha-drop-chip"><span class="gacha-drop-thumb">${artLabel(0,d.msId)}${artImg(0,d.msId)}</span><span><span class="rar-badge rar-${rar}">${rar}</span> ${escapeHtml(MS[d.msId][0])} ${label}</span></div></div>`}).join('')+'</div>':'';
   $('gacha-result').innerHTML=`<div>${escapeHtml(lastGachaMessage)}</div>${dropsHtml}`;
-  $('ms-inv-list').innerHTML=MS.map((m,i)=>{if(m[9]==='BOSS_LL'&&!owned.has(i))return'';const own=owned.has(i),info=acc.msMat[i]||{mat:0,tune:0},mCost=tuneMatCost(info.tune),sCost=tuneSilverCost(info.tune),canTune=own&&info.tune<MAX_TUNE&&info.mat>=mCost&&acc.silver>=sCost;return`<div class="ms-inv-card rarity-${m[10]||'R'} ${own?'':'locked'}"><div class="ms-inv-thumb">${escapeHtml(m[0])}${artImg(0,i)}</div><b>[${m[10]}] ${escapeHtml(m[0])} (${m[9]})</b><div>${own?'所持済':'未所持'} / Lv.${info.tune} / 材${info.mat}</div><button type="button" class="g-tune-btn" data-tune="${i}" ${canTune?'':'disabled'}>${info.tune>=MAX_TUNE?'MAX Lv.100':`強化(${mCost}材/${sCost}S)`}</button></div>`}).join('');
+  $('ms-inv-list').innerHTML=MS.map((m,i)=>{if(m[9]==='BOSS_LL'&&!owned.has(i))return'';const rar=m[10]||'C';const own=owned.has(i),info=acc.msMat[i]||{mat:0,tune:0},mCost=tuneMatCost(info.tune),sCost=tuneSilverCost(info.tune),canTune=own&&info.tune<MAX_TUNE&&info.mat>=mCost&&acc.silver>=sCost;return`<div class="ms-inv-card rarity-${rar} ${own?'':'locked'}"><div class="ms-inv-thumb">${escapeHtml(m[0])}${artImg(0,i)}</div><b><span class="rar-badge rar-${rar}">${rar}</span> ${escapeHtml(m[0])} (${m[9]})</b><div>${own?'所持済':'未所持'} / Lv.${info.tune} / 材${info.mat}</div><button type="button" class="g-tune-btn" data-tune="${i}" ${canTune?'':'disabled'}>${info.tune>=MAX_TUNE?'MAX Lv.100':`強化(${mCost}材/${sCost}S)`}</button></div>`}).join('');
 }
 $('open-gacha').onclick=()=>{renderGacha();$('gacha-modal').classList.add('open')};$('close-gacha').onclick=()=>$('gacha-modal').classList.remove('open');$('gacha-modal').onclick=e=>{if(e.target===$('gacha-modal'))$('gacha-modal').classList.remove('open')};$('ms-inv-list').onclick=e=>{const b=e.target.closest('[data-tune]');if(b)tuneMsFromGacha(+b.getAttribute('data-tune'))};$('pull-1').onclick=()=>pullMsGacha(1);$('pull-10').onclick=()=>pullMsGacha(10);
 $('mode-random').onclick=()=>{gameMode='random';renderAccountAndSlots()};$('mode-story').onclick=()=>{gameMode='story';renderAccountAndSlots()};$('story-stage').onchange=e=>{storyStageIdx=+e.target.value;renderAccountAndSlots()};
