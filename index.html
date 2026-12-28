@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.21-ship-guard-ui
+  Version: v0.9.22-ms-gacha-medal
   Updated: 2026-12-28
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦グラフィック＆防衛ガード枠・小拠点HPバー・役割バッジ・MS顔切り抜き）
@@ -12,16 +12,16 @@
     - 戦闘カードに編成準拠の役割カラー・MS/PL画像・必殺可能時の下部緑発光を追加
     - コスト＆必殺ゲージを小数点以下まで滑らかに増加表示、上部HUD・余白の詰め調整
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
-    - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv表示、現在スロットへの反映対応）
-    - プレイヤー／MS／PL 個別Lv・EXP成長とステータス強化（4要素スタックバー・明度差で内訳可視化）
-    - 試合終了後の経験値獲得リザルト画面（スクロール不要のコンパクト2列表示）
+    - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv・獲得メダル表示、現在スロットへの反映対応）
+    - PL個別Lv・EXP成長、MSレベル廃止＆ガチャメダル／新規MS／強化素材システム
+    - 試合終了後の経験値＆メダル獲得リザルト画面（スクロール不要のコンパクト2列表示）
     - 防衛レーン移動・必殺技入力時のカードフリックモーション
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.21)</title>
+<title>星界戦線 5対5 (v0.9.22)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -58,7 +58,6 @@ body{
 
 canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-radius:6px;display:block}
 
-/* フィールドとデッキの間のコスト・必殺ゲージ帯 */
 #gauge-bar{
   display:flex;align-items:center;gap:6px;padding:3px 7px;margin:2px 4px 0;
   background:var(--panel);border-radius:7px;flex-shrink:0;font-size:11px;font-weight:800;
@@ -75,10 +74,7 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
   position:relative;height:6px;border-radius:2px;overflow:hidden;
   background:rgba(128,128,128,.25);border:1px solid rgba(128,128,128,.35);
 }
-.g-pips span i{
-  display:block;height:100%;width:var(--fill,0%);
-  background:var(--hot);transition:width .08s linear;
-}
+.g-pips span i{display:block;height:100%;width:var(--fill,0%);background:var(--hot);transition:width .08s linear}
 .g-pips span.ready{border-color:var(--ok)}
 .g-pips span.ready i{background:var(--ok)}
 #sp-tip{
@@ -95,10 +91,7 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
   transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .14s ease,box-shadow .16s ease;
 }
 .card.sel{border-color:#0f172a;box-shadow:0 0 0 2px #ffd166}
-.card.sp-ready{
-  box-shadow:0 4px 12px rgba(22,163,74,.65),inset 0 -4px 0 var(--ok);
-  border-color:var(--ok);
-}
+.card.sp-ready{box-shadow:0 4px 12px rgba(22,163,74,.65),inset 0 -4px 0 var(--ok);border-color:var(--ok)}
 .card .c-head{font-size:9px;line-height:1.15;padding:1px 2px;background:rgba(255,255,255,.55);border-radius:4px;margin:0 2px 2px}
 .card .c-arts{display:flex;flex-direction:column;gap:2px;padding:0 2px}
 .card .c-art{
@@ -133,6 +126,10 @@ summary{font-weight:700;cursor:pointer}
 }
 .lv-box{justify-content:space-between;font-weight:700}
 .lv-sub{font-size:11px;opacity:.85;font-weight:600}
+.medal-pill{
+  padding:2px 8px;border-radius:999px;background:rgba(168,90,0,.14);
+  color:var(--hot);font-weight:800;font-size:11px;
+}
 .acct select,.acct input,.slot-bar input{
   padding:5px 7px;border-radius:5px;border:1px solid rgba(128,128,128,.45);
   background:var(--bg);color:var(--ink);font-size:12px;
@@ -146,12 +143,14 @@ summary{font-weight:700;cursor:pointer}
 .slot-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:100%}
 .slot-tabs button.active{background:var(--me);color:#fff}
 .acct button.sub,.slot-bar button.sub{border-color:rgba(128,128,128,.5);color:var(--ink)}
-.meta-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-#total{display:inline-block;border:2px solid var(--ink);padding:2px 14px;font-size:18px}
-#open-hist{
-  margin-left:auto;padding:6px 10px;border-radius:6px;border:2px solid var(--me);
+.meta-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+#total{display:inline-block;border:2px solid var(--ink);padding:2px 12px;font-size:17px}
+.meta-btns{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.meta-btns button{
+  padding:6px 10px;border-radius:6px;border:2px solid var(--me);
   background:var(--panel);color:var(--me);font-weight:700;font-size:12px;cursor:pointer;
 }
+#open-gacha{border-color:var(--hot);color:var(--hot)}
 #deck{display:block;width:100%}
 .tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px}
 .tabs button{
@@ -177,12 +176,17 @@ summary{font-weight:700;cursor:pointer}
   background:var(--role);color:#101828;display:flex;align-items:center;justify-content:center;
   font-weight:700;font-size:12px;text-align:center;position:relative;padding:2px;
 }
-.sel2{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.sel2{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .sel2 select{
-  width:100%;min-height:36px;font-size:13px;padding:4px 6px;border-radius:4px;
+  width:100%;min-height:34px;font-size:13px;padding:4px 6px;border-radius:4px;
   background:var(--bg);color:var(--ink);border:1px solid rgba(128,128,128,.45);
 }
-.lv-tag{font-size:11px;font-weight:700;color:var(--ink);opacity:.9}
+.lv-tag{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;font-weight:700}
+.tune-btn{
+  padding:2px 7px;border-radius:5px;border:1px solid var(--hot);
+  background:var(--bg);color:var(--hot);font-size:10px;font-weight:800;cursor:pointer;
+}
+.tune-btn:disabled{opacity:.45;cursor:default}
 .type{
   display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;
   background:var(--role);color:#101828;border-radius:4px;padding:4px 6px;margin:8px 0;
@@ -191,10 +195,7 @@ summary{font-weight:700;cursor:pointer}
 .nums{display:flex;gap:4px;align-items:baseline;flex-wrap:wrap}
 .nums small{font-size:10px;opacity:.85}
 .nums b{margin-left:auto;font-size:14px}
-.stack-bar{
-  display:flex;height:8px;background:rgba(128,128,128,.22);border-radius:3px;
-  overflow:hidden;margin-top:2px;
-}
+.stack-bar{display:flex;height:8px;background:rgba(128,128,128,.22);border-radius:3px;overflow:hidden;margin-top:2px}
 .stack-bar span{display:block;height:100%;transition:width .2s ease}
 .thumb img,.abox img{
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;
@@ -208,43 +209,37 @@ button.big{
 #go{position:sticky;bottom:0;width:100%;margin:8px 0 0}
 #err{color:#c62828;font-size:12px;white-space:pre-wrap;margin:6px 0}
 
-/* 戦績・相手デッキ履歴モーダル / 経験値獲得リザルト画面 */
-#hist-modal,#exp-modal{
+/* モーダル共通 */
+#hist-modal,#exp-modal,#gacha-modal{
   display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:40;
   align-items:center;justify-content:center;padding:8px;
 }
 #exp-modal{z-index:50}
-#hist-modal.open,#exp-modal.open{display:flex}
-.hist-box{
+#gacha-modal{z-index:55}
+#hist-modal.open,#exp-modal.open,#gacha-modal.open{display:flex}
+.hist-box,.gacha-box{
   width:min(100%,440px);max-height:88vh;overflow-y:auto;
   background:var(--bg);color:var(--ink);border-radius:10px;padding:12px;
   border:2px solid var(--me);
 }
+.gacha-box{border-color:var(--hot)}
 .exp-box{
   width:min(100%,444px);max-height:98dvh;overflow:hidden;
   background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;
   border:2px solid var(--hot);display:flex;flex-direction:column;gap:4px;
 }
-.hist-head,.exp-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
-.hist-head h2{margin:0;font-size:17px}
+.hist-head,.exp-head,.gacha-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.hist-head h2,.gacha-head h2{margin:0;font-size:17px}
 .exp-head h2{margin:0;font-size:14px}
-.exp-banner{
-  background:var(--panel);border-radius:6px;padding:5px 8px;
-  border-left:4px solid var(--hot);font-weight:800;font-size:12px;
-}
+.exp-banner{background:var(--panel);border-radius:6px;padding:5px 8px;border-left:4px solid var(--hot);font-weight:800;font-size:12px}
 .exp-sec-title{font-size:10px;font-weight:800;margin:2px 0 1px;opacity:.9}
 .exp-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px}
-.exp-row{
-  background:var(--panel);border-radius:5px;padding:3px 6px;font-size:10px;line-height:1.25;
-}
+.exp-row{background:var(--panel);border-radius:5px;padding:3px 6px;font-size:10px;line-height:1.25}
 .exp-row.full{grid-column:1/-1}
 .exp-row-top{display:flex;justify-content:space-between;align-items:center;gap:4px;font-weight:700}
 .exp-row-top span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .exp-gain{color:var(--me);font-weight:800;flex-shrink:0}
-.lv-up-badge{
-  display:inline-block;background:var(--hot);color:#fff;font-size:9px;
-  font-weight:800;padding:0 4px;border-radius:999px;margin-left:3px;
-}
+.lv-up-badge{display:inline-block;background:var(--hot);color:#fff;font-size:9px;font-weight:800;padding:0 4px;border-radius:999px;margin-left:3px}
 .exp-meter{height:4px;background:rgba(128,128,128,.22);border-radius:3px;overflow:hidden;margin-top:2px}
 .exp-meter i{display:block;height:100%;background:var(--me)}
 .exp-foot{margin-top:2px}
@@ -253,20 +248,17 @@ button.big{
 .match-card{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:8px;font-size:12px}
 .match-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}
 .match-sub{font-size:11px;opacity:.88;margin-bottom:4px;font-weight:700}
-.badge-win{color:#15803d;font-weight:800}
-.badge-lose{color:#b91c1c;font-weight:800}
-.badge-draw{color:#a85a00;font-weight:800}
+.badge-win{color:#15803d;font-weight:800}.badge-lose{color:#b91c1c;font-weight:800}.badge-draw{color:#a85a00;font-weight:800}
 .enemy-list{display:grid;grid-template-columns:1fr;gap:3px;margin:6px 0;font-size:11px;opacity:.95}
 .match-actions{display:flex;gap:6px;margin-top:6px}
-.match-actions button{
-  padding:4px 8px;border-radius:5px;border:1px solid var(--me);
-  background:var(--bg);color:var(--me);font-weight:700;font-size:11px;cursor:pointer;
-}
-#boot-err{
-  position:fixed;top:6px;left:6px;right:6px;z-index:99;
-  background:#7f1d1d;color:#fff;padding:8px;border-radius:6px;
-  font-size:12px;white-space:pre-wrap;display:none;
-}
+.match-actions button{padding:4px 8px;border-radius:5px;border:1px solid var(--me);background:var(--bg);color:var(--me);font-weight:700;font-size:11px;cursor:pointer}
+.gacha-actions{display:flex;gap:8px;margin:8px 0}
+.gacha-actions button{flex:1;padding:8px;border-radius:7px;border:2px solid var(--hot);background:var(--panel);color:var(--hot);font-weight:800;font-size:13px;cursor:pointer}
+.gacha-result{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:10px;font-size:12px;border-left:4px solid var(--ok)}
+.ms-inv-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px}
+.ms-inv-card{background:var(--panel);border-radius:7px;padding:6px;border:1px solid rgba(128,128,128,.25)}
+.ms-inv-card.locked{opacity:.55}
+#boot-err{position:fixed;top:6px;left:6px;right:6px;z-index:99;background:#7f1d1d;color:#fff;padding:8px;border-radius:6px;font-size:12px;white-space:pre-wrap;display:none}
 </style>
 </head>
 <body>
@@ -302,17 +294,21 @@ button.big{
 
   <div class="lv-box" id="lv-box">
     <span id="player-lv">プレイヤー Lv.1</span>
+    <span class="medal-pill" id="medal-badge">メダル 0枚</span>
     <span class="lv-sub" id="player-exp">EXP 0 / 100</span>
   </div>
 
   <details>
     <summary>遊び方</summary>
-    <p id="msg">下のカードをタップし、光っている範囲をタップすると、コストを使って出撃します。敵の小拠点を壊すと、その周りからも出撃できます。<br>共有の必殺ゲージが2以上あるとき、出撃中の機体のカードを長押しして下にドラッグすると必殺技を使います。防衛機体は長押しして左右どちらかにフリックするとコスト3で反対レーンへ移動します。<br>コストは10から始まり、2秒で1溜まります。出撃した後の移動、攻撃は自動です。<br>下の青が自軍、上の赤が敵軍です。小拠点（HP300）を壊すと相手の母艦（HP1000）に150のダメージです。<br>時間切れのときは、母艦の耐久が多いほうが勝ちです。</p>
+    <p id="msg">下のカードをタップし、光っている範囲をタップすると、コストを使って出撃します。敵の小拠点を壊すと、その周りからも出撃できます。<br>共有の必殺ゲージが2以上あるとき、出撃中の機体のカードを長押しして下にドラッグすると必殺技を使います。防衛機体は長押しして左右どちらかにフリックするとコスト3で反対レーンへ移動します。<br>PLは対戦ごとに経験値で育成、MSはメダルでガチャを引いて新規機体や強化素材を獲得します。</p>
   </details>
 
   <div class="meta-row">
     <b id="total"></b>
-    <button type="button" id="open-hist">戦績・相手デッキ</button>
+    <div class="meta-btns">
+      <button type="button" id="open-gacha">MSガチャ</button>
+      <button type="button" id="open-hist">戦績・相手デッキ</button>
+    </div>
   </div>
 
   <div class="slot-bar">
@@ -329,14 +325,26 @@ button.big{
 
 <div id="exp-modal" role="dialog" aria-modal="true" aria-labelledby="exp-title">
   <div class="exp-box">
-    <div class="exp-head">
-      <h2 id="exp-title">経験値獲得リザルト</h2>
-    </div>
+    <div class="exp-head"><h2 id="exp-title">経験値＆メダル獲得リザルト</h2></div>
     <div class="exp-banner" id="exp-banner"></div>
     <div id="exp-body"></div>
-    <div class="exp-foot">
-      <button type="button" class="big" id="close-exp">編成へ進む</button>
+    <div class="exp-foot"><button type="button" class="big" id="close-exp">編成へ進む</button></div>
+  </div>
+</div>
+
+<div id="gacha-modal" role="dialog" aria-modal="true" aria-labelledby="gacha-title">
+  <div class="gacha-box">
+    <div class="gacha-head">
+      <h2 id="gacha-title">MSガチャ</h2>
+      <button type="button" id="close-gacha">閉じる</button>
     </div>
+    <div class="hist-summary" id="gacha-summary"></div>
+    <div class="gacha-actions">
+      <button type="button" id="pull-1">1回引く（3枚）</button>
+      <button type="button" id="pull-3">3連引く（9枚）</button>
+    </div>
+    <div class="gacha-result" id="gacha-result">新規MS（未所持）またはMS強化素材が排出されます。</div>
+    <div class="ms-inv-list" id="ms-inv-list"></div>
   </div>
 </div>
 
@@ -352,7 +360,7 @@ button.big{
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.21-ship-guard-ui';
+const APP_VERSION = 'v0.9.22-ms-gacha-medal';
 const APP_UPDATED = '2026-12-28';
 
 window.addEventListener('error',e=>{
@@ -395,20 +403,14 @@ function getUnitHead(msIndex){
   const entry={ready:false,canvas:document.createElement('canvas')};
   entry.canvas.width=64; entry.canvas.height=64;
   headCache[msIndex]=entry;
-
   const img=new Image();
   img.onload=()=>{
     const hg=entry.canvas.getContext('2d');
     const w=img.width, h=img.height;
     const cropSize=Math.min(w*0.36, h*0.22);
-    const sx=w*0.5 - cropSize*0.5;
-    const sy=h*0.13;
     hg.clearRect(0,0,64,64);
-    hg.beginPath();
-    hg.arc(32,32,31,0,Math.PI*2);
-    hg.closePath();
-    hg.clip();
-    hg.drawImage(img, sx, sy, cropSize, cropSize, 0, 0, 64, 64);
+    hg.beginPath(); hg.arc(32,32,31,0,Math.PI*2); hg.clip();
+    hg.drawImage(img,w*0.5-cropSize*0.5,h*0.13,cropSize,cropSize,0,0,64,64);
     entry.ready=true;
   };
   img.src='art/'+encodeURIComponent(f)+'.png';
@@ -416,34 +418,37 @@ function getUnitHead(msIndex){
 }
 for(let i=0;i<MS.length;i++) getUnitHead(i);
 
-// レベル＆EXP計算
-const MAX_LV=20;
-function reqExpForLevel(lv){return 100+(lv-1)*45}
+// PLレベル＆EXP計算（MSはレベル廃止・素材強化制）
+const MAX_LV=20, MAX_TUNE=5, TUNE_MAT_COST=2;
+const reqExpForLevel=lv=>100+(lv-1)*45;
 function applyExp(entity,addExp){
   let lv=Math.max(1,Math.min(MAX_LV,entity?.lv||1));
   let exp=Math.max(0,entity?.exp||0)+Math.max(0,addExp||0);
   let gainedLv=0;
-  while(lv<MAX_LV){
-    const need=reqExpForLevel(lv);
-    if(exp>=need){exp-=need;lv++;gainedLv++}else break;
-  }
+  while(lv<MAX_LV){const need=reqExpForLevel(lv);if(exp>=need){exp-=need;lv++;gainedLv++}else break}
   if(lv>=MAX_LV) exp=0;
   return{lv,exp,gainedLv};
 }
-function makeProgMap(count){
+function normalizePlProgMap(raw){
   const o={};
-  for(let i=0;i<count;i++) o[i]={lv:1,exp:0};
+  for(let i=0;i<PL.length;i++){
+    const e=raw&&raw[i];
+    o[i]={lv:Math.max(1,Math.min(MAX_LV,Number.isInteger(e?.lv)?e.lv:1)),exp:Math.max(0,Number.isFinite(e?.exp)?e.exp:0)};
+  }
   return o;
 }
-function normalizeProgMap(raw,count){
-  const o=makeProgMap(count);
-  if(raw&&typeof raw==='object'){
-    for(let i=0;i<count;i++){
-      const e=raw[i];
-      if(e&&typeof e==='object'){
-        o[i]={lv:Math.max(1,Math.min(MAX_LV,Number.isInteger(e.lv)?e.lv:1)),exp:Math.max(0,Number.isFinite(e.exp)?e.exp:0)};
-      }
-    }
+function normalizeMsOwned(raw,deckSlots){
+  const set=new Set(Array.isArray(raw)?raw.filter(n=>Number.isInteger(n)&&MS[n]):[]);
+  for(const s of deckSlots) for(const [m] of s.deck) set.add(m);
+  if(!set.size) set.add(0);
+  return [...set].sort((a,b)=>a-b);
+}
+function normalizeMsMat(raw){
+  const o={};
+  for(let i=0;i<MS.length;i++){
+    const e=raw&&raw[i];
+    if(typeof e==='number') o[i]={mat:Math.max(0,e|0),tune:0};
+    else o[i]={mat:Math.max(0,Number.isInteger(e?.mat)?e.mat:0),tune:Math.max(0,Math.min(MAX_TUNE,Number.isInteger(e?.tune)?e.tune:0))};
   }
   return o;
 }
@@ -451,10 +456,9 @@ function normalizeProgMap(raw,count){
 // ローカルアカウント管理
 const ACCT_KEY='sf5_accounts_v1', CUR_KEY='sf5_cur_user_v1', MAX_SLOTS=3;
 const DEFAULT_DECK=[[4,6],[3,5],[7,11],[1,0],[5,2]];
-function cloneDeck(d){return d.map(x=>[...x])}
-function validDeck(d){
-  return Array.isArray(d)&&d.length===5&&d.every(x=>Array.isArray(x)&&Number.isInteger(x[0])&&Number.isInteger(x[1])&&MS[x[0]]&&PL[x[1]]);
-}
+const cloneDeck=d=>d.map(x=>[...x]);
+const validDeck=d=>Array.isArray(d)&&d.length===5&&d.every(x=>Array.isArray(x)&&Number.isInteger(x[0])&&Number.isInteger(x[1])&&MS[x[0]]&&PL[x[1]]);
+
 function normalizeAccount(acc){
   const base=acc&&typeof acc==='object'?acc:{};
   const fallback=validDeck(base.deck)?cloneDeck(base.deck):cloneDeck(DEFAULT_DECK);
@@ -467,17 +471,17 @@ function normalizeAccount(acc){
     slots.push({name:nm,deck:d});
   }
   const activeSlot=Math.max(0,Math.min(MAX_SLOTS-1,Number.isInteger(base.activeSlot)?base.activeSlot:0));
-  const pLv=Math.max(1,Math.min(MAX_LV,Number.isInteger(base.playerLv)?base.playerLv:1));
-  const pExp=Math.max(0,Number.isFinite(base.playerExp)?base.playerExp:0);
+  const msOwned=normalizeMsOwned(base.msOwned,slots);
+  const msMat=normalizeMsMat(base.msMat);
   return{
-    activeSlot,
-    slots,
+    activeSlot,slots,
     matches:Array.isArray(base.matches)?base.matches:[],
     deck:cloneDeck(slots[activeSlot].deck),
-    playerLv:pLv,
-    playerExp:pExp,
-    msProg:normalizeProgMap(base.msProg,MS.length),
-    plProg:normalizeProgMap(base.plProg,PL.length)
+    playerLv:Math.max(1,Math.min(MAX_LV,Number.isInteger(base.playerLv)?base.playerLv:1)),
+    playerExp:Math.max(0,Number.isFinite(base.playerExp)?base.playerExp:0),
+    medals:Math.max(0,Number.isInteger(base.medals)?base.medals:3),
+    msOwned,msMat,
+    plProg:normalizePlProgMap(base.plProg)
   };
 }
 function loadAccounts(){
@@ -486,20 +490,15 @@ function loadAccounts(){
     const out={};
     for(const k of Object.keys(raw)) out[k]=normalizeAccount(raw[k]);
     return out;
-  }catch(e){return{}}
+  }catch{return{}}
 }
-function saveAccounts(obj){
-  try{localStorage.setItem(ACCT_KEY,JSON.stringify(obj))}catch(e){}
-}
+function saveAccounts(obj){try{localStorage.setItem(ACCT_KEY,JSON.stringify(obj))}catch{}}
 function ensureAccount(){
   const accts=loadAccounts();
   let cur=localStorage.getItem(CUR_KEY);
   if(!cur||!accts[cur]){
     let initDeck=cloneDeck(DEFAULT_DECK);
-    try{
-      const legacy=JSON.parse(localStorage.getItem('deck3'));
-      if(validDeck(legacy)) initDeck=cloneDeck(legacy);
-    }catch(e){}
+    try{const legacy=JSON.parse(localStorage.getItem('deck3'));if(validDeck(legacy))initDeck=cloneDeck(legacy)}catch{}
     cur=Object.keys(accts)[0]||'ゲスト';
     if(!accts[cur]){
       const acc=normalizeAccount({deck:initDeck,matches:[]});
@@ -507,7 +506,7 @@ function ensureAccount(){
       accts[cur]=acc;
     }
     saveAccounts(accts);
-    try{localStorage.setItem(CUR_KEY,cur)}catch(e){}
+    try{localStorage.setItem(CUR_KEY,cur)}catch{}
   }
   return cur;
 }
@@ -518,69 +517,57 @@ let activeSlot=currentAccount.activeSlot;
 let deck=cloneDeck(currentAccount.slots[activeSlot].deck);
 let lastEnemyDeck=[];
 let lastEnemyMeta={playerLv:1,units:[]};
+let lastGachaText='新規MS（未所持）またはMS強化素材が排出されます。';
 
 function syncAccountState(){
-  const accts=loadAccounts();
-  const acc=normalizeAccount(accts[currentUser]);
-  currentAccount=acc;
-  activeSlot=acc.activeSlot;
-  deck=cloneDeck(acc.slots[activeSlot].deck);
-  accts[currentUser]=acc;
-  saveAccounts(accts);
-  try{localStorage.setItem(CUR_KEY,currentUser)}catch(e){}
+  const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
+  currentAccount=acc;activeSlot=acc.activeSlot;deck=cloneDeck(acc.slots[activeSlot].deck);
+  accts[currentUser]=acc;saveAccounts(accts);
+  try{localStorage.setItem(CUR_KEY,currentUser)}catch{}
 }
-
 function persistCurrentDeck(customName){
-  const accts=loadAccounts();
-  const acc=normalizeAccount(accts[currentUser]);
-  acc.activeSlot=activeSlot;
-  acc.slots[activeSlot].deck=cloneDeck(deck);
-  if(typeof customName==='string'&&customName.trim()){
-    acc.slots[activeSlot].name=customName.trim().slice(0,16);
-  }
-  acc.deck=cloneDeck(deck);
-  currentAccount=acc;
-  accts[currentUser]=acc;
-  saveAccounts(accts);
-  try{localStorage.setItem('deck3',JSON.stringify(deck))}catch(e){}
+  const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
+  acc.activeSlot=activeSlot;acc.slots[activeSlot].deck=cloneDeck(deck);
+  if(typeof customName==='string'&&customName.trim())acc.slots[activeSlot].name=customName.trim().slice(0,16);
+  acc.deck=cloneDeck(deck);currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);
+  try{localStorage.setItem('deck3',JSON.stringify(deck))}catch{}
 }
-
-function encodeAttr(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
-function escapeHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+const encodeAttr=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const escapeHtml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
 function renderAccountAndSlots(){
   const accts=loadAccounts(),names=Object.keys(accts);
   $('acct-select').innerHTML=names.map(n=>'<option value="'+encodeAttr(n)+'"'+(n===currentUser?' selected':'')+'>'+escapeHtml(n)+'</option>').join('');
-  const acc=normalizeAccount(accts[currentUser]);
-  currentAccount=acc;
+  const acc=normalizeAccount(accts[currentUser]);currentAccount=acc;
   $('player-lv').textContent='プレイヤー Lv.'+acc.playerLv+' ('+APP_VERSION+')';
+  $('medal-badge').textContent='メダル '+acc.medals+'枚';
   $('player-exp').textContent='EXP '+acc.playerExp+' / '+reqExpForLevel(acc.playerLv);
-  $('slot-tabs').innerHTML=acc.slots.map((s,i)=>
-    '<button type="button" data-slot="'+i+'" class="'+(i===activeSlot?'active':'')+'">'+escapeHtml(s.name)+'</button>'
-  ).join('');
-  if(document.activeElement!==$('slot-name')){
-    $('slot-name').value=acc.slots[activeSlot].name;
-  }
+  $('slot-tabs').innerHTML=acc.slots.map((s,i)=>'<button type="button" data-slot="'+i+'" class="'+(i===activeSlot?'active':'')+'">'+escapeHtml(s.name)+'</button>').join('');
+  if(document.activeElement!==$('slot-name'))$('slot-name').value=acc.slots[activeSlot].name;
 }
 
+// MSはレベル廃止・強化段階（tune）＋PL Lv補正
 function getMsBonus(m,isPlayerTeam){
-  if(!isPlayerTeam) return{hp:0,far:0,near:0,spd:0,lv:1};
-  const lv=(currentAccount.msProg?.[m]?.lv)||1;
-  const pBonus=Math.max(0,(currentAccount.playerLv||1)-1);
-  const d=lv-1;
-  return{lv,hp:d*14+pBonus*3,far:Math.floor(d*1.4+pBonus*0.25),near:Math.floor(d*1.4+pBonus*0.25),spd:Math.floor(d*0.8)};
+  if(!isPlayerTeam) return{hp:0,far:0,near:0,spd:0,tune:0,mat:0};
+  const info=currentAccount.msProg ? null : (currentAccount.msMat?.[m]||{mat:0,tune:0});
+  const tune=info?.tune||0, mat=info?.mat||0;
+  const pSupport=Math.max(0,(currentAccount.playerLv||1)-1);
+  return{
+    tune,mat,
+    hp:tune*24+pSupport*2,
+    far:tune*2+Math.floor(pSupport*.2),
+    near:tune*2+Math.floor(pSupport*.2),
+    spd:tune*2
+  };
 }
 function getPlBonus(p,isPlayerTeam){
   if(!isPlayerTeam) return{hp:0,far:0,near:0,spd:0,lv:1};
-  const lv=(currentAccount.plProg?.[p]?.lv)||1;
-  const d=lv-1;
-  return{lv,hp:d*10,far:Math.floor(d*1.0),near:Math.floor(d*1.0),spd:Math.floor(d*0.7)};
+  const lv=currentAccount.plProg?.[p]?.lv||1,d=lv-1;
+  return{lv,hp:d*10,far:Math.floor(d*1.0),near:Math.floor(d*1.0),spd:Math.floor(d*.7)};
 }
-
 const stats=([m,p],isPlayerTeam=true)=>{
-  const a=MS[m],b=PL[p];
-  const mb=getMsBonus(m,isPlayerTeam),pb=getPlBonus(p,isPlayerTeam);
-  return[a[0],b[0],a[2]+b[3]+mb.hp+pb.hp,a[3]+b[4]+mb.far+pb.far,a[5],a[6]+b[6]+mb.spd+pb.spd,a[4]+b[5]+mb.near+pb.near,a[7]+(mb.lv-1)*4,a[0].split('・')[0],a[8],m,p];
+  const a=MS[m],b=PL[p],mb=getMsBonus(m,isPlayerTeam),pb=getPlBonus(p,isPlayerTeam);
+  return[a[0],b[0],a[2]+b[3]+mb.hp+pb.hp,a[3]+b[4]+mb.far+pb.far,a[5],a[6]+b[6]+mb.spd+pb.spd,a[4]+b[5]+mb.near+pb.near,a[7]+mb.tune*6,a[0].split('・')[0],a[8],m,p];
 };
 const price=([m,p])=>MS[m][1]+PL[p][2];
 
@@ -590,7 +577,6 @@ function isGoodPair(m,p){
   if(mainClose&&plSpec==='遠')return false;
   return true;
 }
-
 function buildEnemyDeck(){
   const candidates=[];
   for(let trial=0;trial<24;trial++){
@@ -623,7 +609,7 @@ function buildEnemyDeck(){
     playerLv:enemyPlayerLv,
     units:pickedDeck.map(([m,p])=>({
       ms:m,pl:p,
-      msLv:Math.max(1,Math.min(MAX_LV,enemyPlayerLv+Math.floor(Math.random()*3)-1)),
+      msTune:Math.max(0,Math.min(MAX_TUNE,Math.floor(enemyPlayerLv/4))),
       plLv:Math.max(1,Math.min(MAX_LV,enemyPlayerLv+Math.floor(Math.random()*3)-1))
     }))
   };
@@ -645,9 +631,15 @@ function editor(){
     $('err').textContent='';
     renderAccountAndSlots();
     const box=$('deck'),roleCol={'殲滅':'var(--c1)','制圧':'var(--c2)','防衛':'var(--c3)'};
-    const opts=(list,j,sel,isMs)=>list.map((x,n)=>{
-      const lv=isMs?(currentAccount.msProg?.[n]?.lv||1):(currentAccount.plProg?.[n]?.lv||1);
-      return'<option value="'+n+'"'+(n===sel?' selected':'')+'>'+(j?x[1]+'・'+x[0]:x[0])+' (Lv.'+lv+')</option>';
+    const ownedSet=new Set(currentAccount.msOwned||[]);
+    const msOpts=(sel)=>MS.map((x,n)=>{
+      const info=currentAccount.msMat?.[n]||{mat:0,tune:0};
+      const own=ownedSet.has(n);
+      return'<option value="'+n+'"'+(n===sel?' selected':'')+(own?'':' disabled')+'>'+x[0]+' [強化+'+info.tune+']'+(own?'':' (未所持)')+'</option>';
+    }).join('');
+    const plOpts=(sel)=>PL.map((x,n)=>{
+      const lv=currentAccount.plProg?.[n]?.lv||1;
+      return'<option value="'+n+'"'+(n===sel?' selected':'')+'>'+x[1]+'・'+x[0]+' (Lv.'+lv+')</option>';
     }).join('');
     const tabs='<div class="tabs">'+deck.map((d,k)=>
       '<button type="button" data-s="'+k+'" class="'+(k===pick?'on':'')+'" style="--role:'+roleCol[PL[d[1]][1]]+'">'+
@@ -658,15 +650,16 @@ function editor(){
 
     const d=deck[pick],a=MS[d[0]],b=PL[d[1]],T=stats(d,true),far='遠:'+Math.round(T[4]/25);
     const mb=getMsBonus(d[0],true),pb=getPlBonus(d[1],true);
-    const stackBar=(label,msBase,plBase,msLvAdd,plLvAdd,max,hue,sat)=>{
-      const total=msBase+plBase+msLvAdd+plLvAdd;
+    const canTune=mb.tune<MAX_TUNE&&mb.mat>=TUNE_MAT_COST;
+    const stackBar=(label,msBase,plBase,msAdd,plAdd,max,hue,sat)=>{
+      const total=msBase+plBase+msAdd+plAdd;
       const pct=v=>Math.max(0,Math.min(100,v/max*100));
-      return'<div><div class="nums">'+label+'<small>'+msBase+'+'+plBase+'+'+msLvAdd+'+'+plLvAdd+'</small><b>'+total+'</b></div>'+
+      return'<div><div class="nums">'+label+'<small>'+msBase+'+'+plBase+'+'+msAdd+'+'+plAdd+'</small><b>'+total+'</b></div>'+
         '<div class="stack-bar">'+
           '<span style="width:'+pct(msBase)+'%;background:hsl('+hue+' '+sat+'% 42%)"></span>'+
           '<span style="width:'+pct(plBase)+'%;background:hsl('+hue+' '+sat+'% 54%)"></span>'+
-          '<span style="width:'+pct(msLvAdd)+'%;background:hsl('+hue+' '+sat+'% 67%)"></span>'+
-          '<span style="width:'+pct(plLvAdd)+'%;background:hsl('+hue+' '+sat+'% 80%)"></span>'+
+          '<span style="width:'+pct(msAdd)+'%;background:hsl('+hue+' '+sat+'% 67%)"></span>'+
+          '<span style="width:'+pct(plAdd)+'%;background:hsl('+hue+' '+sat+'% 80%)"></span>'+
         '</div></div>';
     };
 
@@ -674,9 +667,10 @@ function editor(){
       '<div class="abox">'+artLabel(0,d[0])+artImg(0,d[0])+'</div>'+
       '<div class="abox">'+artLabel(1,d[1])+artImg(1,d[1])+'</div>'+
       '</div><div class="sel2">'+
-      '<div class="lv-tag">MS Lv.'+mb.lv+' ／ PL Lv.'+pb.lv+'</div>'+
-      '<select data-k="'+pick+'" data-j="0" aria-label="MS'+(pick+1)+'">'+opts(MS,0,d[0],true)+'</select>'+
-      '<select data-k="'+pick+'" data-j="1" aria-label="PL'+(pick+1)+'">'+opts(PL,1,d[1],false)+'</select>'+
+      '<div class="lv-tag"><span>MS強化+'+mb.tune+' (素材'+mb.mat+') ／ PL Lv.'+pb.lv+'</span>'+
+      '<button type="button" class="tune-btn" id="tune-ms" '+(canTune?'':'disabled')+'>強化('+TUNE_MAT_COST+')</button></div>'+
+      '<select data-k="'+pick+'" data-j="0" aria-label="MS'+(pick+1)+'">'+msOpts(d[0])+'</select>'+
+      '<select data-k="'+pick+'" data-j="1" aria-label="PL'+(pick+1)+'">'+plOpts(d[1])+'</select>'+
       '</div></div>'+
       '<div class="type"><b>'+b[1]+'</b><span>コスト <b>'+price(d)+'</b>（'+a[1]+'+'+b[2]+'）</span><span>'+(T[9]?'主 近:1／副 '+far:'主 '+far+'／副 近:1')+'</span><span>必殺 '+T[7]+'</span></div>'+
       '<div class="stats">'+
@@ -688,8 +682,61 @@ function editor(){
 
     box.innerHTML=tabs+detail;
     $('total').textContent='総コスト '+deck.reduce((n,x)=>n+price(x),0);
+    const tuneBtn=$('tune-ms');
+    if(tuneBtn){
+      tuneBtn.onclick=()=>{
+        const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
+        const msId=deck[pick][0],info=acc.msMat[msId]||{mat:0,tune:0};
+        if(info.tune>=MAX_TUNE||info.mat<TUNE_MAT_COST)return;
+        info.mat-=TUNE_MAT_COST;info.tune++;acc.msMat[msId]=info;
+        currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);editor();
+      };
+    }
   }catch(e){$('err').textContent='編成描画エラー: '+(e&&e.message?e.message:e)}
 }
+
+// MSガチャ
+function pullMsGacha(count){
+  const costMedals=count*3;
+  const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
+  if(acc.medals<costMedals){lastGachaText=`メダルが足りません（必要:${costMedals}枚 / 所持:${acc.medals}枚）`;renderGacha();return}
+  acc.medals-=costMedals;
+  const owned=new Set(acc.msOwned);
+  const logs=[];
+  for(let i=0;i<count;i++){
+    const msId=Math.floor(Math.random()*MS.length);
+    const info=acc.msMat[msId]||{mat:0,tune:0};
+    if(!owned.has(msId)){
+      owned.add(msId);
+      info.mat+=1;
+      logs.push(`【新規MS】${MS[msId][0]} + 素材1`);
+    }else{
+      const gain=1+(Math.random()<.45?1:0);
+      info.mat+=gain;
+      logs.push(`素材+${gain}（${MS[msId][0]}）`);
+    }
+    acc.msMat[msId]=info;
+  }
+  acc.msOwned=[...owned].sort((a,b)=>a-b);
+  lastGachaText=logs.join(' ／ ');
+  currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);
+  renderGacha();editor();
+}
+function renderGacha(){
+  const acc=normalizeAccount(loadAccounts()[currentUser]);
+  const owned=new Set(acc.msOwned);
+  $('gacha-summary').textContent=`${currentUser}：所持メダル ${acc.medals}枚 ／ 解放MS ${acc.msOwned.length}/${MS.length}`;
+  $('gacha-result').textContent=lastGachaText;
+  $('ms-inv-list').innerHTML=MS.map((m,i)=>{
+    const own=owned.has(i),info=acc.msMat[i]||{mat:0,tune:0};
+    return`<div class="ms-inv-card ${own?'':'locked'}"><b>${escapeHtml(m[0])}</b><div>${own?'所持済':'未所持'} / 強化+${info.tune}</div><div>素材: ${info.mat}個</div></div>`;
+  }).join('');
+}
+$('open-gacha').onclick=()=>{renderGacha();$('gacha-modal').classList.add('open')};
+$('close-gacha').onclick=()=>$('gacha-modal').classList.remove('open');
+$('gacha-modal').onclick=e=>{if(e.target===$('gacha-modal'))$('gacha-modal').classList.remove('open')};
+$('pull-1').onclick=()=>pullMsGacha(1);
+$('pull-3').onclick=()=>pullMsGacha(3);
 
 $('acct-select').onchange=e=>{if(loadAccounts()[e.target.value]){currentUser=e.target.value;syncAccountState();pick=0;editor()}};
 $('acct-create').onclick=()=>{
@@ -716,35 +763,53 @@ $('slot-reset').onclick=()=>{deck=cloneDeck(DEFAULT_DECK);persistCurrentDeck('�
 function recordMatch(myHp,enHp){
   const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
   const a=Math.max(0,myHp|0),b=Math.max(0,enHp|0),res=a===b?'DRAW':a>b?'WIN':'LOSE';
-  const pExpGain=res==='WIN'?120:res==='DRAW'?70:50,unitExpGain=res==='WIN'?80:res==='DRAW'?50:35;
+  const pExpGain=res==='WIN'?120:res==='DRAW'?70:50;
+  const medalGain=res==='WIN'?3:res==='DRAW'?2:1;
+  const plExpGain=res==='WIN'?80:res==='DRAW'?50:35;
+
   const pBeforeLv=acc.playerLv,pRes=applyExp({lv:acc.playerLv,exp:acc.playerExp},pExpGain);
   acc.playerLv=pRes.lv;acc.playerExp=pRes.exp;
-  const usedMs=new Set(),usedPl=new Set(),msResults=[],plResults=[];
-  for(const [m,p] of deck){
-    if(!usedMs.has(m)){usedMs.add(m);const prev=acc.msProg[m]||{lv:1,exp:0};const r=applyExp(prev,unitExpGain);acc.msProg[m]={lv:r.lv,exp:r.exp};msResults.push({id:m,name:MS[m][0],beforeLv:prev.lv,afterLv:r.lv,exp:r.exp,need:reqExpForLevel(r.lv),gainedLv:r.gainedLv,expGain:unitExpGain})}
-    if(!usedPl.has(p)){usedPl.add(p);const prev=acc.plProg[p]||{lv:1,exp:0};const r=applyExp(prev,unitExpGain);acc.plProg[p]={lv:r.lv,exp:r.exp};plResults.push({id:p,name:PL[p][1]+'・'+PL[p][0],beforeLv:prev.lv,afterLv:r.lv,exp:r.exp,need:reqExpForLevel(r.lv),gainedLv:r.gainedLv,expGain:unitExpGain})}
+  acc.medals+=medalGain;
+
+  const usedPl=new Set(),plResults=[];
+  for(const [,p] of deck){
+    if(!usedPl.has(p)){
+      usedPl.add(p);
+      const prev=acc.plProg[p]||{lv:1,exp:0};
+      const r=applyExp(prev,plExpGain);
+      acc.plProg[p]={lv:r.lv,exp:r.exp};
+      plResults.push({id:p,name:PL[p][1]+'・'+PL[p][0],beforeLv:prev.lv,afterLv:r.lv,exp:r.exp,need:reqExpForLevel(r.lv),gainedLv:r.gainedLv,expGain:plExpGain});
+    }
   }
+  const msResults=[...new Set(deck.map(([m])=>m))].map(m=>{
+    const info=acc.msMat[m]||{mat:0,tune:0};
+    return{id:m,name:MS[m][0],tune:info.tune,mat:info.mat};
+  });
+
   const enDeck=(lastEnemyDeck.length===5?lastEnemyDeck:DEFAULT_DECK).map(x=>[...x]);
-  const enUnits=Array.isArray(lastEnemyMeta?.units)&&lastEnemyMeta.units.length===5?lastEnemyMeta.units.map(u=>({...u})):enDeck.map(([msId,plId])=>({ms:msId,pl:plId,msLv:1,plLv:1}));
-  acc.matches.unshift({at:new Date().toLocaleString('ja-JP'),res,myHp:a,enHp:b,pExpGain,myDeck:cloneDeck(deck),enemyDeck:enDeck,enemyPlayerLv:lastEnemyMeta?.playerLv||1,enemyUnits:enUnits});
+  const enUnits=Array.isArray(lastEnemyMeta?.units)&&lastEnemyMeta.units.length===5?lastEnemyMeta.units.map(u=>({...u})):enDeck.map(([msId,plId])=>({ms:msId,pl:plId,msTune:0,plLv:1}));
+  acc.matches.unshift({at:new Date().toLocaleString('ja-JP'),res,myHp:a,enHp:b,pExpGain,medalGain,myDeck:cloneDeck(deck),enemyDeck:enDeck,enemyPlayerLv:lastEnemyMeta?.playerLv||1,enemyUnits:enUnits});
   acc.matches=acc.matches.slice(0,30);acc.activeSlot=activeSlot;acc.slots[activeSlot].deck=cloneDeck(deck);acc.deck=cloneDeck(deck);
   currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);
-  return{res,myHp:a,enHp:b,pExpGain,playerBeforeLv:pBeforeLv,playerLv:acc.playerLv,playerExp:acc.playerExp,playerNeed:reqExpForLevel(acc.playerLv),gainedLv:pRes.gainedLv,msResults,plResults};
+  return{res,myHp:a,enHp:b,pExpGain,medalGain,playerBeforeLv:pBeforeLv,playerLv:acc.playerLv,playerExp:acc.playerExp,playerNeed:reqExpForLevel(acc.playerLv),gainedLv:pRes.gainedLv,msResults,plResults};
 }
 
 function openExpResult(expInfo){
   if(!expInfo)return;
   const label=expInfo.res==='WIN'?'勝利':expInfo.res==='LOSE'?'敗北':'引き分け';
-  $('exp-banner').textContent=`${label} ${expInfo.myHp} - ${expInfo.enHp} ／ プレイヤー +${expInfo.pExpGain} EXP`;
+  $('exp-banner').textContent=`${label} ${expInfo.myHp}-${expInfo.enHp} ／ +${expInfo.pExpGain} EXP ／ メダル +${expInfo.medalGain}枚`;
   const pPct=expInfo.playerLv>=MAX_LV?100:Math.min(100,expInfo.playerExp/expInfo.playerNeed*100);
   const pBadge=expInfo.gainedLv>0?`<span class="lv-up-badge">Lv.UP!</span>`:'';
   const pHtml=`<div class="exp-grid"><div class="exp-row full"><div class="exp-row-top"><span>${escapeHtml(currentUser)}（Lv.${expInfo.playerBeforeLv}→Lv.${expInfo.playerLv}）${pBadge}</span><span class="exp-gain">+${expInfo.pExpGain} EXP (${expInfo.playerLv>=MAX_LV?'MAX':expInfo.playerExp+'/'+expInfo.playerNeed})</span></div><div class="exp-meter"><i style="width:${pPct}%"></i></div></div></div>`;
-  const rowHtml=(title,list)=>`<div class="exp-sec-title">${title}</div><div class="exp-grid">${list.map(it=>{
+  const plHtml=`<div class="exp-sec-title">出撃PL（Lv育成）</div><div class="exp-grid">${(expInfo.plResults||[]).map(it=>{
     const pct=it.afterLv>=MAX_LV?100:Math.min(100,it.exp/it.need*100);
     const badge=it.gainedLv>0?`<span class="lv-up-badge">UP</span>`:'';
     return`<div class="exp-row"><div class="exp-row-top"><span>${escapeHtml(it.name)} ${it.beforeLv}→${it.afterLv}${badge}</span><span class="exp-gain">+${it.expGain}</span></div><div class="exp-meter"><i style="width:${pct}%"></i></div></div>`;
   }).join('')}</div>`;
-  $('exp-body').innerHTML=pHtml+rowHtml('MS',expInfo.msResults||[])+rowHtml('PL',expInfo.plResults||[]);
+  const msHtml=`<div class="exp-sec-title">出撃MS（Lv廃止・強化素材制）</div><div class="exp-grid">${(expInfo.msResults||[]).map(it=>
+    `<div class="exp-row"><div class="exp-row-top"><span>${escapeHtml(it.name)}</span><span class="exp-gain">+${it.tune} / 素材${it.mat}</span></div></div>`
+  ).join('')}</div>`;
+  $('exp-body').innerHTML=pHtml+plHtml+msHtml;
   $('exp-modal').classList.add('open');
 }
 $('close-exp').onclick=()=>{$('exp-modal').classList.remove('open');$('ov').style.display='block';editor()};
@@ -752,13 +817,13 @@ $('close-exp').onclick=()=>{$('exp-modal').classList.remove('open');$('ov').styl
 function openHistory(){
   const acc=normalizeAccount(loadAccounts()[currentUser]),ms=acc.matches||[];
   const wins=ms.filter(x=>x.res==='WIN').length,losses=ms.filter(x=>x.res==='LOSE').length,draws=ms.filter(x=>x.res==='DRAW').length;
-  $('hist-summary').textContent=`${currentUser}（Lv.${acc.playerLv}）：${wins}勝 ${losses}敗 ${draws}分（勝率 ${ms.length?Math.round(wins/ms.length*100):0}%／全${ms.length}戦）`;
+  $('hist-summary').textContent=`${currentUser}（Lv.${acc.playerLv}／メダル${acc.medals}）：${wins}勝 ${losses}敗 ${draws}分（勝率 ${ms.length?Math.round(wins/ms.length*100):0}%／全${ms.length}戦）`;
   $('hist-list').innerHTML=ms.length?ms.map((m,idx)=>{
     const cls=m.res==='WIN'?'badge-win':m.res==='LOSE'?'badge-lose':'badge-draw';
     const label=m.res==='WIN'?'勝利':m.res==='LOSE'?'敗北':'引き分け';
-    const units=Array.isArray(m.enemyUnits)&&m.enemyUnits.length===5?m.enemyUnits:(m.enemyDeck||[]).map(([msId,plId])=>({ms:msId,pl:plId,msLv:1,plLv:1}));
-    const lines=units.map((u,i)=>`<div>#${i+1} ${escapeHtml((PL[u.pl]||PL[0])[1])} / ${escapeHtml((MS[u.ms]||MS[0])[0])}(Lv.${u.msLv||1}) + ${escapeHtml((PL[u.pl]||PL[0])[1]+'・'+(PL[u.pl]||PL[0])[0])}(Lv.${u.plLv||1}) (C${price([u.ms||0,u.pl||0])})</div>`).join('');
-    return`<div class="match-card"><div class="match-top"><span class="${cls}">${label} ${m.myHp} - ${m.enHp}</span><span>${escapeHtml(m.at||'')}</span></div><div class="match-sub">相手プレイヤー Lv.${m.enemyPlayerLv||1}</div><div class="enemy-list"><b>相手デッキ：</b>${lines}</div><div class="match-actions"><button type="button" data-copy="${idx}">この相手デッキを現在スロットに反映</button></div></div>`;
+    const units=Array.isArray(m.enemyUnits)&&m.enemyUnits.length===5?m.enemyUnits:(m.enemyDeck||[]).map(([msId,plId])=>({ms:msId,pl:plId,msTune:0,plLv:1}));
+    const lines=units.map((u,i)=>`<div>#${i+1} ${escapeHtml((PL[u.pl]||PL[0])[1])} / ${escapeHtml((MS[u.ms]||MS[0])[0])}(+${u.msTune||0}) + ${escapeHtml((PL[u.pl]||PL[0])[1]+'・'+(PL[u.pl]||PL[0])[0])}(Lv.${u.plLv||1}) (C${price([u.ms||0,u.pl||0])})</div>`).join('');
+    return`<div class="match-card"><div class="match-top"><span class="${cls}">${label} ${m.myHp} - ${m.enHp} (+${m.medalGain||0}枚)</span><span>${escapeHtml(m.at||'')}</span></div><div class="match-sub">相手プレイヤー Lv.${m.enemyPlayerLv||1}</div><div class="enemy-list"><b>相手デッキ：</b>${lines}</div><div class="match-actions"><button type="button" data-copy="${idx}">この相手デッキを現在スロットに反映</button></div></div>`;
   }).join(''):'<p style="font-size:12px">まだ対戦履歴がありません。1戦終えると記録されます。</p>';
   $('hist-modal').classList.add('open');
 }
@@ -793,7 +858,6 @@ function spawnExplosion(x,y,scale=1,team=0){
   explosions.push({x,y,r:6*scale,maxR:38*scale,l:.65*Math.sqrt(scale),maxL:.65*Math.sqrt(scale),team,sparks});
 }
 function triggerShake(mag,dur){shakeMag=Math.max(shakeMag||0,mag);shakeTime=Math.max(shakeTime||0,dur)}
-
 const cardAnimTimers=new WeakMap();
 function triggerCardMotion(btn,mode){
   if(!btn)return;
@@ -803,7 +867,6 @@ function triggerCardMotion(btn,mode){
   const prev=cardAnimTimers.get(btn);if(prev)clearTimeout(prev);
   cardAnimTimers.set(btn,setTimeout(()=>btn.classList.remove(...clsList),220));
 }
-
 function unit(t,team,i){const x=50+i*65,y=team?70:450;return{t,team,i,x,y,tx:x,ty:y,hp:TYPES[t][2],sp:0,down:-1,cool:0,lane:i===2?(Math.random()<.5?0:1):+(i>2),lock:null,aggro:false,moveLane:false,launch:null}}
 function start(){
   setup();cost=[10,10];U=[];
@@ -829,54 +892,35 @@ function deploy(u,p){
   u.x=sx;u.y=sy;u.tx=tx;u.ty=ty;u.launch={t:0,dur:.28,sx,sy,tx,ty};
   return true;
 }
-
 function cards(){
   const box=$('cards');box.innerHTML='';
   const roleCol={'殲滅':'var(--c1)','制圧':'var(--c2)','防衛':'var(--c3)'};
   TYPES.slice(0,5).forEach((T,i)=>{
     const b=document.createElement('button');b.type='button';b.className='card';
     b.style.setProperty('--role',roleCol[R[i]]||'var(--panel)');
-    b.innerHTML=
-      '<div class="c-head">'+R[i]+' C'+C[i]+'</div>'+
-      '<div class="c-arts">'+
-        '<div class="c-art">'+artLabel(0,deck[i][0])+artImg(0,deck[i][0])+'</div>'+
-        '<div class="c-art">'+artLabel(1,deck[i][1])+artImg(1,deck[i][1])+'</div>'+
-      '</div>'+
-      '<span class="st"></span>'+
-      '<span class="hp-bar"><i></i></span>';
+    b.innerHTML='<div class="c-head">'+R[i]+' C'+C[i]+'</div><div class="c-arts"><div class="c-art">'+artLabel(0,deck[i][0])+artImg(0,deck[i][0])+'</div><div class="c-art">'+artLabel(1,deck[i][1])+artImg(1,deck[i][1])+'</div></div><span class="st"></span><span class="hp-bar"><i></i></span>';
     b.onclick=()=>{if(!over&&!ending&&mine(i).down===-1)sel=i};
-    {
-      let x0,y0,timer,armed=false;
-      const stop=()=>{clearTimeout(timer);armed=false;b.classList.remove('drag')};
-      b.onpointerdown=e=>{
-        stop();if(over||ending||mine(i).down)return;
-        x0=e.clientX;y0=e.clientY;b.setPointerCapture(e.pointerId);
-        timer=setTimeout(()=>{armed=true;b.classList.add('drag');tip=R[i]==='防衛'?'⇔レーン/↓必殺':'↓必殺技';tipEnd=performance.now()+2000},220);
-      };
-      b.ontouchmove=e=>e.preventDefault();
-      b.onpointermove=e=>{
-        const d=e.clientX-x0,v=e.clientY-y0,u=mine(i);if(!armed||u.down)return;
-        if(v>18&&v>Math.abs(d)){
-          const g0=gauge[0];special(0,u);
-          if(g0<2){tip='ゲージ不足';triggerCardMotion(b,'deny')}
-          else if(gauge[0]<g0){tip='必殺発動!';triggerCardMotion(b,'down')}
-          else{tip='射程内に敵なし';triggerCardMotion(b,'deny')}
-          tipEnd=performance.now()+1500;stop();
-        }else if(R[i]==='防衛'&&Math.abs(d)>22&&Math.abs(d)>Math.abs(v)){
-          const nextLane=1-u.lane;
-          if(cost[0]>=3){
-            cost[0]-=3;u.lane=nextLane;u.lock=null;u.aggro=false;u.moveLane=true;think=0;
-            tip=nextLane?'右レーンへ':'左レーンへ';triggerCardMotion(b,nextLane?'right':'left');
-          }else{tip='コスト3必要';triggerCardMotion(b,'deny')}
-          tipEnd=performance.now()+1500;stop();
-        }
-      };
-      b.onpointerup=b.onpointercancel=stop;b.oncontextmenu=e=>e.preventDefault();
-    }
+    let x0,y0,timer,armed=false;
+    const stop=()=>{clearTimeout(timer);armed=false;b.classList.remove('drag')};
+    b.onpointerdown=e=>{
+      stop();if(over||ending||mine(i).down)return;x0=e.clientX;y0=e.clientY;b.setPointerCapture(e.pointerId);
+      timer=setTimeout(()=>{armed=true;b.classList.add('drag');tip=R[i]==='防衛'?'⇔レーン/↓必殺':'↓必殺技';tipEnd=performance.now()+2000},220);
+    };
+    b.ontouchmove=e=>e.preventDefault();
+    b.onpointermove=e=>{
+      const d=e.clientX-x0,v=e.clientY-y0,u=mine(i);if(!armed||u.down)return;
+      if(v>18&&v>Math.abs(d)){const g0=gauge[0];special(0,u);tip=g0<2?'ゲージ不足':gauge[0]<g0?'必殺発動!':'射程内に敵なし';triggerCardMotion(b,gauge[0]<g0?'down':'deny');tipEnd=performance.now()+1500;stop()}
+      else if(R[i]==='防衛'&&Math.abs(d)>22&&Math.abs(d)>Math.abs(v)){
+        const nextLane=1-u.lane;
+        if(cost[0]>=3){cost[0]-=3;u.lane=nextLane;u.lock=null;u.aggro=false;u.moveLane=true;think=0;tip=nextLane?'右レーンへ':'左レーンへ';triggerCardMotion(b,nextLane?'right':'left')}
+        else{tip='コスト3必要';triggerCardMotion(b,'deny')}
+        tipEnd=performance.now()+1500;stop();
+      }
+    };
+    b.onpointerup=b.onpointercancel=stop;b.oncontextmenu=e=>e.preventDefault();
     box.appendChild(b);
   });
 }
-
 function pos(e){const r=cv.getBoundingClientRect(),s=Math.min(r.width/360,r.height/520);return{x:(e.clientX-r.left-(r.width-360*s)/2)/s,y:(e.clientY-r.top-(r.height-520*s)/2)/s}}
 cv.onpointerdown=e=>{if(over||ending||sel<0)return;const p=pos(e);if(p.x<0||p.x>360||p.y<0||p.y>520)return;if(deploy(mine(sel),p))sel=-1};
 
@@ -895,15 +939,7 @@ function triggerShipBreaks(){
     }
   }
 }
-
-function targets(u){
-  const by=u.team?502:18,r=mainRange(u);
-  return{
-    f:R[u.t]==='制圧'?[]:U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&dist(u,v)<=r&&sees(u,v)),
-    p:P.filter(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=r),
-    m:Math.abs(u.y-by)<=r,by
-  };
-}
+function targets(u){const by=u.team?502:18,r=mainRange(u);return{f:R[u.t]==='制圧'?[]:U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&dist(u,v)<=r&&sees(u,v)),p:P.filter(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=r),m:Math.abs(u.y-by)<=r,by}}
 const canHit=u=>{const t=targets(u);return t.f.length>0||t.p.length>0||t.m};
 function special(team,u){
   if(over||ending||gauge[team]<2||u.down||u.launch||!canHit(u))return;
@@ -914,92 +950,44 @@ function special(team,u){
   if(m){bases[1-team]-=pow*guard(1-team,d=>Math.abs(d.y-by)<90)*siegeAdv(u);line(u.x,by)}
   triggerShipBreaks();
 }
-
-function validLock(u){
-  const v=u.lock,r=mainRange(u);
-  if(!v||v.down||v.launch||v.team===u.team)return false;
-  if(u.aggro)return true;
-  if(band(v)&&+(v.x>180)!==u.lane)return false;
-  if(!sees(u,v))return false;
-  return dist(u,v)<=r+6;
-}
+function validLock(u){const v=u.lock,r=mainRange(u);if(!v||v.down||v.launch||v.team===u.team)return false;if(u.aggro)return true;if(band(v)&&+(v.x>180)!==u.lane)return false;if(!sees(u,v))return false;return dist(u,v)<=r+6}
 
 function ai(){
-  const w=U.filter(u=>u.team&&u.down===-1);
-  if(w.length)deploy(w[Math.random()*w.length|0]);
+  const w=U.filter(u=>u.team&&u.down===-1);if(w.length)deploy(w[Math.random()*w.length|0]);
   U.filter(u=>!u.down&&!u.launch).forEach(u=>{
     const T=TYPES[u.t],t=u.team,r=mainRange(u);
     if(t)special(t,u);
-    if(t&&R[u.t]==='防衛'&&!(time>u.sw)){
-      const n=l=>U.filter(v=>!v.team&&!v.down&&!v.launch&&v.y<260&&+(v.x>180)===l).length;
-      if(cost[1]>=3&&n(1-u.lane)>n(u.lane)){cost[1]-=3;u.lane=1-u.lane;u.lock=null;u.aggro=false;u.moveLane=true;u.sw=time-8}
-    }
+    if(t&&R[u.t]==='防衛'&&!(time>u.sw)){const n=l=>U.filter(v=>!v.team&&!v.down&&!v.launch&&v.y<260&&+(v.x>180)===l).length;if(cost[1]>=3&&n(1-u.lane)>n(u.lane)){cost[1]-=3;u.lane=1-u.lane;u.lock=null;u.aggro=false;u.moveLane=true;u.sw=time-8}}
     if(!validLock(u)){u.lock=null;u.aggro=false}
     const p=P.find(p=>p.team!==t&&p.hp>0&&+(p.x>180)===u.lane),side=t?-1:1,baseX=u.lane?(230+(u.i%2)*45):(85+(u.i%2)*45);
     let to=p?{x:p.x+(u.i%2?14:-14),y:p.y+side*(T[9]?30:T[4]*.8)}:{x:baseX,y:T[9]?(t?485:35):(t?502-T[4]*.8:18+T[4]*.8)};
-    if(R[u.t]==='殲滅'){
-      if(!u.lock){const f=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&!(band(v)&&+(v.x>180)!==u.lane)&&sees(u,v)&&dist(u,v)<=r).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(f){u.lock=f;u.aggro=false}}
-      if(u.lock)to=keep(u,u.lock,T);
-    }else if(R[u.t]==='防衛'){
-      const a=P.find(b=>b.team===t&&b.hp>0&&+(b.x>180)===u.lane)||{x:u.lane?260:100,y:t?60:460};
-      if(!u.lock){const e=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&sees(u,v)&&dist(u,v)<=r).sort((x,y)=>dist(u,x)-dist(u,y))[0];if(e){u.lock=e;u.aggro=false}}
-      to=u.lock?keep(u,u.lock,T):{x:a.x,y:a.y-side*30};
-    }
+    if(R[u.t]==='殲滅'){if(!u.lock){const f=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&!(band(v)&&+(v.x>180)!==u.lane)&&sees(u,v)&&dist(u,v)<=r).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(f){u.lock=f;u.aggro=false}}if(u.lock)to=keep(u,u.lock,T)}
+    else if(R[u.t]==='防衛'){const a=P.find(b=>b.team===t&&b.hp>0&&+(b.x>180)===u.lane)||{x:u.lane?260:100,y:t?60:460};if(!u.lock){const e=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&sees(u,v)&&dist(u,v)<=r).sort((x,y)=>dist(u,x)-dist(u,y))[0];if(e){u.lock=e;u.aggro=false}}to=u.lock?keep(u,u.lock,T):{x:a.x,y:a.y-side*30}}
     u.tx=to.x;u.ty=to.y;
   });
 }
-
-function beginEndSequence(reason){
-  if(ending||over)return;
-  ending=true;sel=-1;
-  if(reason==='ship'){slowMo=.48;endTimer=.95;triggerShipBreaks()}
-  else{slowMo=.65;endTimer=.35}
-}
+function beginEndSequence(reason){if(ending||over)return;ending=true;sel=-1;if(reason==='ship'){slowMo=.48;endTimer=.95;triggerShipBreaks()}else{slowMo=.65;endTimer=.35}}
 
 function step(dt){
   if(!ending){
-    time-=dt;think-=dt;
-    if(think<=0){ai();think=.25}
+    time-=dt;think-=dt;if(think<=0){ai();think=.25}
     for(const t of[0,1]){gauge[t]=Math.min(5,gauge[t]+dt/.8/20);cost[t]=Math.min(25,cost[t]+dt/.8/2)}
-    for(const p of P){
-      if(p.hp<=0)continue;p.cool=(p.cool||0)-dt;if(p.cool>0)continue;
-      const foes=U.filter(v=>v.team!==p.team&&!v.down&&!v.launch&&dist(p,v)<=BASE_RANGE);
-      if(foes.length){p.cool=BASE_INTERVAL;for(const v of foes){hurt(v,POST_DMG,null);fx.push({a:{x:p.x,y:p.y},x:v.x,y:v.y,l:.18,w:1.5,team:p.team})}}
-    }
-    for(const t of[0,1]){
-      if(bases[t]<=0)continue;baseCool[t]=(baseCool[t]||0)-dt;if(baseCool[t]>0)continue;
-      const mPos={x:180,y:t?12:508},foes=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&dist(mPos,v)<=BASE_RANGE);
-      if(foes.length){baseCool[t]=BASE_INTERVAL;for(const v of foes){hurt(v,MOTHERSHIP_DMG,null);fx.push({a:mPos,x:v.x,y:v.y,l:.22,w:2,team:t})}}
-    }
+    for(const p of P){if(p.hp<=0)continue;p.cool=(p.cool||0)-dt;if(p.cool>0)continue;const foes=U.filter(v=>v.team!==p.team&&!v.down&&!v.launch&&dist(p,v)<=BASE_RANGE);if(foes.length){p.cool=BASE_INTERVAL;for(const v of foes){hurt(v,POST_DMG,null);fx.push({a:{x:p.x,y:p.y},x:v.x,y:v.y,l:.18,w:1.5,team:p.team})}}}
+    for(const t of[0,1]){if(bases[t]<=0)continue;baseCool[t]=(baseCool[t]||0)-dt;if(baseCool[t]>0)continue;const mPos={x:180,y:t?12:508},foes=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&dist(mPos,v)<=BASE_RANGE);if(foes.length){baseCool[t]=BASE_INTERVAL;for(const v of foes){hurt(v,MOTHERSHIP_DMG,null);fx.push({a:mPos,x:v.x,y:v.y,l:.22,w:2,team:t})}}}
     for(const u of U){
       const T=TYPES[u.t],r=mainRange(u);
       if(u.down){if(u.down>0){u.down-=dt;if(u.down<=0){u.down=-1;u.lock=null;u.aggro=false;u.moveLane=false;u.launch=null}}continue}
-      if(u.launch){
-        u.launch.t+=dt;const p=Math.min(1,u.launch.t/u.launch.dur),ease=1-Math.pow(1-p,3);
-        u.x=u.launch.sx+(u.launch.tx-u.launch.sx)*ease;u.y=u.launch.sy+(u.launch.ty-u.launch.sy)*ease;
-        if(p>=1){u.x=u.launch.tx;u.y=u.launch.ty;u.tx=u.x;u.ty=u.y;u.cool=Math.max(u.cool,.25);u.launch=null}
-        continue;
-      }
+      if(u.launch){u.launch.t+=dt;const p=Math.min(1,u.launch.t/u.launch.dur),ease=1-Math.pow(1-p,3);u.x=u.launch.sx+(u.launch.tx-u.launch.sx)*ease;u.y=u.launch.sy+(u.launch.ty-u.launch.sy)*ease;if(p>=1){u.x=u.launch.tx;u.y=u.launch.ty;u.tx=u.x;u.ty=u.y;u.cool=Math.max(u.cool,.25);u.launch=null}continue}
       const lo=u.lane?195:12,hi=u.lane?348:165,homeY=u.team?60:460,laneCenterX=u.lane?295:65;
       let tx=u.tx,ty=u.ty;
-      if(u.moveLane){
-        if(Math.abs(u.y-homeY)>24){tx=u.x<180?Math.max(u.x,125):Math.min(u.x,235);ty=homeY}
-        else{tx=laneCenterX;ty=homeY;if(Math.abs(u.x-laneCenterX)<32)u.moveLane=false}
-      }else if(!u.aggro){
-        const switching=band(u)&&+(u.x>180)!==u.lane;
-        if(switching){tx=u.x<180?Math.max(u.x,125):Math.min(u.x,235);ty=homeY}
-        else{const enter=band(u)||(u.y<=100&&u.ty>100)||(u.y>=420&&u.ty<420);if(enter){tx=Math.max(lo,Math.min(hi,tx));if(u.x<lo||u.x>hi)ty=u.y}}
-      }
-      const d=Math.hypot(tx-u.x,ty-u.y);
-      if(d>2.5){const spd=u.moveLane?T[5]*1.2:T[5],m=Math.min(d,spd*dt);u.x+=(tx-u.x)/d*m;u.y+=(ty-u.y)/d*m}
+      if(u.moveLane){if(Math.abs(u.y-homeY)>24){tx=u.x<180?Math.max(u.x,125):Math.min(u.x,235);ty=homeY}else{tx=laneCenterX;ty=homeY;if(Math.abs(u.x-laneCenterX)<32)u.moveLane=false}}
+      else if(!u.aggro){const switching=band(u)&&+(u.x>180)!==u.lane;if(switching){tx=u.x<180?Math.max(u.x,125):Math.min(u.x,235);ty=homeY}else{const enter=band(u)||(u.y<=100&&u.ty>100)||(u.y>=420&&u.ty<420);if(enter){tx=Math.max(lo,Math.min(hi,tx));if(u.x<lo||u.x>hi)ty=u.y}}}
+      const d=Math.hypot(tx-u.x,ty-u.y);if(d>2.5){const spd=u.moveLane?T[5]*1.2:T[5],m=Math.min(d,spd*dt);u.x+=(tx-u.x)/d*m;u.y+=(ty-u.y)/d*m}
       u.x=Math.max(16,Math.min(344,u.x));u.y=Math.max(24,Math.min(488,u.y));
       u.cool-=dt;if(u.cool>0)continue;
       if(!validLock(u)){u.lock=null;u.aggro=false}
       let f=null;
-      if(R[u.t]!=='制圧'){
-        if(u.lock){if(u.aggro||dist(u,u.lock)<=r+6)f=u.lock}
-        else{const near=U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&dist(u,v)<=r&&sees(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(near){u.lock=near;u.aggro=false;f=near}}
-      }
+      if(R[u.t]!=='制圧'){if(u.lock){if(u.aggro||dist(u,u.lock)<=r+6)f=u.lock}else{const near=U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&dist(u,v)<=r&&sees(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(near){u.lock=near;u.aggro=false;f=near}}}
       const by=u.team?502:18,s=P.find(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=r);
       if(f){hurt(f,(dist(u,f)<=36?T[6]:T[3])*adv(u,f),u);fx.push({a:u,x:f.x,y:f.y,l:.15,w:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,40/T[5]))}
       else if(s){s.hp-=(dist(u,s)<=44?T[6]:T[3])*guard(s.team,d=>dist(d,s)<90)*siegeAdv(u);checkPostBreak(s);fx.push({a:u,x:s.x,y:s.y,l:.15,w:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,40/T[5]))}
@@ -1007,121 +995,52 @@ function step(dt){
     }
     const A=U.filter(u=>!u.down&&!u.launch),maxPush=120*dt;
     for(let i=0;i<A.length;i++){const a=A[i];for(let j=i+1;j<A.length;j++){const b=A[j];if(!sees(a,b))continue;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=24)continue;if(!d){dx=1;dy=0;d=1}const push=Math.min(maxPush,(24-d)*.35)/d;if(!a.moveLane){a.x-=dx*push;a.y-=dy*push}if(!b.moveLane){b.x+=dx*push;b.y+=dy*push}}}
-    for(const a of A){
-      for(const p of P){if(p.hp<=0)continue;let dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);if(d>=24)continue;if(!d){dy=a.team?1:-1;dx=0;d=1}const push=Math.min(maxPush,(24-d)*.45)/d;if(!a.moveLane){a.x+=dx*push;a.y+=dy*push}}
-      a.x=Math.max(16,Math.min(344,a.x));a.y=Math.max(24,Math.min(488,a.y));
-      if(band(a)&&!a.moveLane&&!a.aggro)a.x=a.lane?Math.max(195,a.x):Math.min(165,a.x);
-    }
+    for(const a of A){for(const p of P){if(p.hp<=0)continue;let dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);if(d>=24)continue;if(!d){dy=a.team?1:-1;dx=0;d=1}const push=Math.min(maxPush,(24-d)*.45)/d;if(!a.moveLane){a.x+=dx*push;a.y+=dy*push}}a.x=Math.max(16,Math.min(344,a.x));a.y=Math.max(24,Math.min(488,a.y));if(band(a)&&!a.moveLane&&!a.aggro)a.x=a.lane?Math.max(195,a.x):Math.min(165,a.x)}
   }
   fx=fx.filter(f=>(f.l-=dt)>0);
-  for(const ex of explosions){
-    ex.l-=dt;const prog=1-Math.max(0,ex.l)/ex.maxL;ex.r=6+(ex.maxR-6)*(1-Math.pow(1-prog,2.2));
-    for(const sp of ex.sparks){sp.l-=dt;sp.x+=sp.vx*dt;sp.y+=sp.vy*dt;sp.vx*=Math.pow(.25,dt);sp.vy*=Math.pow(.25,dt)}
-  }
+  for(const ex of explosions){ex.l-=dt;const prog=1-Math.max(0,ex.l)/ex.maxL;ex.r=6+(ex.maxR-6)*(1-Math.pow(1-prog,2.2));for(const sp of ex.sparks){sp.l-=dt;sp.x+=sp.vx*dt;sp.y+=sp.vy*dt;sp.vx*=Math.pow(.25,dt);sp.vy*=Math.pow(.25,dt)}}
   explosions=explosions.filter(ex=>ex.l>0);
   if(shakeTime>0)shakeTime=Math.max(0,shakeTime-dt);
   if(!ending&&(bases[0]<=0||bases[1]<=0))beginEndSequence('ship');
   else if(!ending&&time<=0)beginEndSequence('time');
   else if(ending){endTimer-=dt;if(endTimer<=0&&explosions.length===0)finishEnd()}
 }
-
 function finishEnd(){
   over=true;ending=false;slowMo=1;
   const[a,b]=bases,expInfo=!recorded?(recorded=true,recordMatch(a,b)):null;
   const resText=(a===b?'引き分け':a>b?'勝利':'敗北')+' '+Math.max(0,a|0)+' - '+Math.max(0,b|0);
-  $('title').textContent=expInfo?(resText+'  (+'+expInfo.pExpGain+' EXP'+(expInfo.gainedLv?' / Lv.'+expInfo.playerLv+'!':')')):resText;
+  $('title').textContent=expInfo?(resText+'  (+'+expInfo.pExpGain+' EXP / +'+expInfo.medalGain+'枚)'):resText;
   $('go').textContent='このデッキで対戦する';editor();openExpResult(expInfo);
 }
 
 const teamCol=t=>t?'#ff6b5e':'#55b4ff',roleBg={'制圧':'#2563eb','殲滅':'#dc2626','防衛':'#16a34a'};
 function drawMothership(t){
-  const hp=Math.max(0,bases[t]|0);
-  const mPos={x:180,y:t?18:502};
-  const dir=t?1:-1; // 敵軍(t=1)は下向き、自軍(t=0)は上向き
+  const hp=Math.max(0,bases[t]|0),mPos={x:180,y:t?18:502},dir=t?1:-1;
   const isGuarded=hp>0&&guard(t,d=>dist(d,mPos)<110)<1;
-  const hullCol=hp>0?(t?'#4c141d':'#122b4d'):'#262b36';
-  const trimCol=hp>0?(t?'#ff6b5e':'#55b4ff'):'#64748b';
-  const glowCol=hp>0?(t?'#ff9f1c':'#38bdf8'):'#475569';
-
-  g.save();
-  g.translate(180,t?24:496);
-  g.scale(1,dir);
-
-  // エンジン噴射
-  if(hp>0){
-    const pulse=.75+.25*Math.sin(performance.now()*.015);
-    g.fillStyle=glowCol;
-    g.globalAlpha=.65*pulse;
-    g.beginPath();
-    g.moveTo(-26,-20);g.lineTo(-34,-34);g.lineTo(-18,-20);
-    g.moveTo(26,-20);g.lineTo(34,-34);g.lineTo(18,-20);
-    g.fill();
-    g.globalAlpha=1;
-  }
-
-  // 主翼・ナセル
-  g.fillStyle=hullCol;
-  g.strokeStyle=trimCol;
-  g.lineWidth=2;
-  g.beginPath();
-  g.moveTo(0,26);
-  g.lineTo(28,8);
-  g.lineTo(78,-8);
-  g.lineTo(66,-21);
-  g.lineTo(22,-14);
-  g.lineTo(0,-24);
-  g.lineTo(-22,-14);
-  g.lineTo(-66,-21);
-  g.lineTo(-78,-8);
-  g.lineTo(-28,8);
-  g.closePath();
-  g.fill();
-  g.stroke();
-
-  // 中央ブリッジ・装甲ライン
-  g.fillStyle=trimCol;
-  g.globalAlpha=.35;
-  g.fillRect(-16,-10,32,26);
-  g.globalAlpha=1;
-  g.beginPath();
-  g.moveTo(-42,-12);g.lineTo(-18,4);
-  g.moveTo(42,-12);g.lineTo(18,4);
-  g.stroke();
-
-  // コア発光
-  g.fillStyle=hp>0?'#fff3b0':'#475569';
-  g.beginPath();g.arc(0,4,5.5,0,Math.PI*2);g.fill();
-
-  // 防衛ガード枠（防衛MSが母艦付近にいるとき黄色い枠を表示）
-  if(isGuarded){
-    g.strokeStyle='#ffd166';
-    g.lineWidth=3;
-    g.strokeRect(-84,-25,168,55);
-  }
+  const hullCol=hp>0?(t?'#4c141d':'#122b4d'):'#262b36',trimCol=hp>0?(t?'#ff6b5e':'#55b4ff'):'#64748b',glowCol=hp>0?(t?'#ff9f1c':'#38bdf8'):'#475569';
+  g.save();g.translate(180,t?24:496);g.scale(1,dir);
+  if(hp>0){const pulse=.75+.25*Math.sin(performance.now()*.015);g.fillStyle=glowCol;g.globalAlpha=.65*pulse;g.beginPath();g.moveTo(-26,-20);g.lineTo(-34,-34);g.lineTo(-18,-20);g.moveTo(26,-20);g.lineTo(34,-34);g.lineTo(18,-20);g.fill();g.globalAlpha=1}
+  g.fillStyle=hullCol;g.strokeStyle=trimCol;g.lineWidth=2;g.beginPath();g.moveTo(0,26);g.lineTo(28,8);g.lineTo(78,-8);g.lineTo(66,-21);g.lineTo(22,-14);g.lineTo(0,-24);g.lineTo(-22,-14);g.lineTo(-66,-21);g.lineTo(-78,-8);g.lineTo(-28,8);g.closePath();g.fill();g.stroke();
+  g.fillStyle=trimCol;g.globalAlpha=.35;g.fillRect(-16,-10,32,26);g.globalAlpha=1;g.beginPath();g.moveTo(-42,-12);g.lineTo(-18,4);g.moveTo(42,-12);g.lineTo(18,4);g.stroke();
+  g.fillStyle=hp>0?'#fff3b0':'#475569';g.beginPath();g.arc(0,4,5.5,0,Math.PI*2);g.fill();
+  if(isGuarded){g.strokeStyle='#ffd166';g.lineWidth=3;g.strokeRect(-84,-25,168,55)}
   g.restore();
-
-  // 艦体HPバー＆ラベル
   const barY=t?4:504;
-  g.fillStyle=teamCol(t)+'33';g.fillRect(110,barY,140,12);
-  g.fillStyle=teamCol(t);g.fillRect(110,barY,140*hp/1000,12);
+  g.fillStyle=teamCol(t)+'33';g.fillRect(110,barY,140,12);g.fillStyle=teamCol(t);g.fillRect(110,barY,140*hp/1000,12);
   if(isGuarded){g.strokeStyle='#ffd166';g.lineWidth=2;g.strokeRect(109,barY-1,142,14)}
-  g.textAlign='center';g.font='700 10px system-ui';g.fillStyle='#fff';
-  g.fillText(hp>0?('母艦 HP '+hp):'母艦 撃破',180,t?38:492);
+  g.textAlign='center';g.font='700 10px system-ui';g.fillStyle='#fff';g.fillText(hp>0?('母艦 HP '+hp):'母艦 撃破',180,t?38:492);
 }
-
 function draw(){
   g.save();
   if(shakeTime>0){const mag=shakeMag*(shakeTime/.4);g.translate((Math.random()-.5)*mag*2,(Math.random()-.5)*mag*2)}
   g.fillStyle='#071022';g.fillRect(0,0,360,520);
   g.fillStyle='#8fa3c8';for(let i=0;i<60;i++)g.fillRect(i*137%360,i*89%520,1.5,1.5);
   for(const t of[0,1]){g.fillStyle=teamCol(t)+'22';g.fillRect(0,t?0:445,360,75)}
-  drawMothership(1);
-  drawMothership(0);
+  drawMothership(1);drawMothership(0);
   g.textAlign='center';g.font='700 11px system-ui';
   for(const p of P){
     const h=Math.max(0,p.hp);
-    g.fillStyle=h?teamCol(p.team)+'88':'#555';g.fillRect(p.x-15,p.y-11,30,22);
-    g.fillStyle='#fff';g.fillText(h?String(h|0):'破壊',p.x,p.y+4);
+    g.fillStyle=h?teamCol(p.team)+'88':'#555';g.fillRect(p.x-15,p.y-11,30,22);g.fillStyle='#fff';g.fillText(h?String(h|0):'破壊',p.x,p.y+4);
     g.fillStyle='#7ee08a';g.fillRect(p.x-15,p.y+13,30*h/300,3);
     if(h&&guard(p.team,d=>dist(d,p)<90)<1){g.strokeStyle='#ffd166';g.lineWidth=3;g.strokeRect(p.x-18,p.y-14,36,33)}
   }
@@ -1139,18 +1058,11 @@ function draw(){
   for(const u of U){
     if(u.down)continue;
     const T=TYPES[u.t],s=!u.team&&u.i===sel,role=R[u.t];
-    if(u.launch){
-      const p=Math.min(1,u.launch.t/u.launch.dur),podR=6+7*p;
-      g.save();g.strokeStyle=teamCol(u.team);g.globalAlpha=.45;g.lineWidth=3;g.beginPath();g.moveTo(u.launch.sx,u.launch.sy);g.lineTo(u.x,u.y);g.stroke();
-      g.globalAlpha=1;g.fillStyle='#fff3b0';g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.fill();
-      g.strokeStyle=teamCol(u.team);g.lineWidth=2.5;g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.stroke();g.restore();
-      continue;
-    }
+    if(u.launch){const p=Math.min(1,u.launch.t/u.launch.dur),podR=6+7*p;g.save();g.strokeStyle=teamCol(u.team);g.globalAlpha=.45;g.lineWidth=3;g.beginPath();g.moveTo(u.launch.sx,u.launch.sy);g.lineTo(u.x,u.y);g.stroke();g.globalAlpha=1;g.fillStyle='#fff3b0';g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.fill();g.strokeStyle=teamCol(u.team);g.lineWidth=2.5;g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.stroke();g.restore();continue}
     if(s){g.strokeStyle='#ffd166';g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.arc(u.x,u.y,mainRange(u),0,7);g.moveTo(u.x,u.y);g.lineTo(u.tx,u.ty);g.stroke();g.setLineDash([])}
     const headCanvas=getUnitHead(T[10]),r=13;
     g.save();g.beginPath();g.arc(u.x,u.y,r,0,Math.PI*2);g.closePath();g.fillStyle=teamCol(u.team);g.fill();
-    if(headCanvas){g.clip();g.drawImage(headCanvas,u.x-r,u.y-r,r*2,r*2)}
-    else{g.fillStyle='#071022';g.font='700 11px system-ui';g.fillText(T[0][0],u.x,u.y+4)}
+    if(headCanvas){g.clip();g.drawImage(headCanvas,u.x-r,u.y-r,r*2,r*2)}else{g.fillStyle='#071022';g.font='700 11px system-ui';g.fillText(T[0][0],u.x,u.y+4)}
     g.restore();
     g.strokeStyle=u.aggro?'#ffd166':teamCol(u.team);g.lineWidth=u.aggro?3:2.5;g.beginPath();g.arc(u.x,u.y,r,0,Math.PI*2);g.stroke();
     const badgeW=32,badgeH=12,bx=u.x-badgeW/2,by=u.y+r+2;
@@ -1160,40 +1072,31 @@ function draw(){
   }
   g.restore();
 }
-
 function renderGaugeHud(){
   const cVal=Math.min(25,cost[0]),gVal=Math.min(5,gauge[0]),sec=Math.max(0,Math.ceil(time));
-  $('my').textContent='自軍 '+Math.max(0,bases[0]|0);
-  $('en').textContent='敵軍 '+Math.max(0,bases[1]|0);
-  $('time').textContent='残り '+sec+'秒';
-  $('time').classList.toggle('warn',sec<=15);
-  $('cost-txt').textContent=cVal.toFixed(1)+' / 25';
-  $('cost-fill').style.width=Math.min(100,cVal/25*100)+'%';
+  $('my').textContent='自軍 '+Math.max(0,bases[0]|0);$('en').textContent='敵軍 '+Math.max(0,bases[1]|0);
+  $('time').textContent='残り '+sec+'秒';$('time').classList.toggle('warn',sec<=15);
+  $('cost-txt').textContent=cVal.toFixed(1)+' / 25';$('cost-fill').style.width=Math.min(100,cVal/25*100)+'%';
   $('sp-txt').textContent=gVal.toFixed(1)+' / 5';
   $('sp-pips').innerHTML=[0,1,2,3,4].map(k=>{
-    const fill=Math.max(0,Math.min(1,gVal-k))*100;
-    const ready=gVal>=2&&k<(gVal|0);
+    const fill=Math.max(0,Math.min(1,gVal-k))*100,ready=gVal>=2&&k<(gVal|0);
     return'<span class="'+(ready?'ready':'')+'" style="--fill:'+fill.toFixed(1)+'%"><i></i></span>';
   }).join('');
   $('sp-tip').textContent=ending?'撃破演出中':(performance.now()<tipEnd?tip:'下:必殺');
 }
-
 function loop(now){
   if(over)return;
-  const rawDt=Math.min(.05,(now-last)/1000)*.8;
-  last=now;step(rawDt*slowMo);draw();renderGaugeHud();
+  const rawDt=Math.min(.05,(now-last)/1000)*.8;last=now;step(rawDt*slowMo);draw();renderGaugeHud();
   [...$('cards').children].forEach((b,i)=>{
     const u=mine(i),spReady=!u.down&&!u.launch&&gauge[0]>=2&&canHit(u);
-    b.classList.toggle('sel',i===sel);
-    b.classList.toggle('sp-ready',spReady);
+    b.classList.toggle('sel',i===sel);b.classList.toggle('sp-ready',spReady);
     b.style.opacity=(u.down<0&&cost[0]>=C[i])||(!u.down&&(R[i]==='防衛'||gauge[0]>=2))?1:.58;
     b.querySelector('.hp-bar i').style.width=(u.down?0:Math.max(0,u.hp)/TYPES[i][2]*100)+'%';
     b.querySelector('span.st').textContent=(u.launch?'発射中':u.down>0?'復帰 '+Math.ceil(u.down):u.down?'待機':R[i]==='防衛'?'⇔/↓':'↓必殺')+(spReady?'\n★必殺OK':'');
   });
   if(!over)requestAnimationFrame(loop);
 }
-$('go').onclick=start;
-editor();
+$('go').onclick=start;editor();
 </script>
 </body>
 </html>
