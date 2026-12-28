@@ -1,25 +1,25 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.16-launch-wait
+  Version: v0.9.17-pod-invuln-compact-exp
   Updated: 2026-12-28
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦/小拠点HPバー・役割バッジ・MS顔切り抜き）
     - 防衛の反対レーン反転フリック、索敵・ターゲット固定（射程準拠＋被弾アグロ維持）
     - 制圧の拠点有利1.5倍、破壊済み拠点すり抜け、拠点・母艦のマルチターゲット低頻度弱攻撃
     - 戦艦・拠点・MS 破壊時の爆発エフェクト＆撃破スローモーション後にリザルト遷移
-    - MS出撃時の母艦ポッド高速射出＆着弾完了まで待機（ワープ防止）
+    - MS出撃時の母艦ポッド高速射出＆到着まで完全無敵（索敵・攻撃対象外）・着弾後始動
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
     - 戦績・相手デッキ履歴（相手プレイヤーLv・相手カードLv表示、現在スロットへの反映対応）
     - プレイヤー／MS／PL 個別Lv・EXP成長とステータス強化（4要素スタックバー・明度差で内訳可視化）
-    - 試合終了後の経験値獲得リザルト画面（プレイヤー・MS・PLのEXPゲージとLv.UP表示）
+    - 試合終了後の経験値獲得リザルト画面（スクロール不要のコンパクト2列表示）
     - 防衛レーン移動・必殺技入力時のカードフリックモーション
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.16)</title>
+<title>星界戦線 5対5 (v0.9.17)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -152,39 +152,47 @@ summary{font-weight:700;cursor:pointer}
 #go{position:sticky;bottom:0;width:100%;margin:8px 0 0}
 #err{color:#c62828;font-size:12px;white-space:pre-wrap;margin:6px 0}
 
-/* 戦績・相手デッキ履歴モーダル / 経験値獲得リザルト画面 */
+/* 戦績・相手デッキ履歴モーダル / 経験値獲得リザルト画面（スクロール不要のコンパクト表示） */
 #hist-modal,#exp-modal{
   display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:40;
-  align-items:center;justify-content:center;padding:12px;
+  align-items:center;justify-content:center;padding:8px;
 }
 #exp-modal{z-index:50}
 #hist-modal.open,#exp-modal.open{display:flex}
-.hist-box,.exp-box{
+.hist-box{
   width:min(100%,440px);max-height:88vh;overflow-y:auto;
   background:var(--bg);color:var(--ink);border-radius:10px;padding:12px;
   border:2px solid var(--me);
 }
-.exp-box{border-color:var(--hot)}
-.hist-head,.exp-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-.hist-head h2,.exp-head h2{margin:0;font-size:17px}
+.exp-box{
+  width:min(100%,444px);max-height:98dvh;overflow:hidden;
+  background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;
+  border:2px solid var(--hot);display:flex;flex-direction:column;gap:4px;
+}
+.hist-head,.exp-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.hist-head h2{margin:0;font-size:17px}
+.exp-head h2{margin:0;font-size:14px}
 .exp-banner{
-  background:var(--panel);border-radius:8px;padding:10px;margin-bottom:10px;
-  border-left:5px solid var(--hot);font-weight:800;font-size:15px;
+  background:var(--panel);border-radius:6px;padding:5px 8px;
+  border-left:4px solid var(--hot);font-weight:800;font-size:12px;
 }
-.exp-sec-title{font-size:12px;font-weight:800;margin:10px 0 4px;opacity:.9}
+.exp-sec-title{font-size:10px;font-weight:800;margin:2px 0 1px;opacity:.9}
+.exp-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .exp-row{
-  background:var(--panel);border-radius:7px;padding:7px 8px;margin-bottom:6px;font-size:12px;
+  background:var(--panel);border-radius:5px;padding:3px 6px;font-size:10px;line-height:1.25;
 }
-.exp-row-top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700}
-.exp-gain{color:var(--me);font-weight:800}
+.exp-row.full{grid-column:1/-1}
+.exp-row-top{display:flex;justify-content:space-between;align-items:center;gap:4px;font-weight:700}
+.exp-row-top span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exp-gain{color:var(--me);font-weight:800;flex-shrink:0}
 .lv-up-badge{
-  display:inline-block;background:var(--hot);color:#fff;font-size:10px;
-  font-weight:800;padding:1px 6px;border-radius:999px;margin-left:4px;
+  display:inline-block;background:var(--hot);color:#fff;font-size:9px;
+  font-weight:800;padding:0 4px;border-radius:999px;margin-left:3px;
 }
-.exp-meter{height:7px;background:rgba(128,128,128,.22);border-radius:4px;overflow:hidden;margin-top:5px}
-.exp-meter i{display:block;height:100%;background:var(--me);transition:width .25s ease}
-.exp-foot{margin-top:10px}
-.exp-foot button{width:100%}
+.exp-meter{height:4px;background:rgba(128,128,128,.22);border-radius:3px;overflow:hidden;margin-top:2px}
+.exp-meter i{display:block;height:100%;background:var(--me)}
+.exp-foot{margin-top:2px}
+.exp-foot button{width:100%;padding:7px;margin:0;font-size:13px}
 .hist-summary{background:var(--panel);border-radius:8px;padding:8px;font-size:13px;margin-bottom:10px;font-weight:700}
 .match-card{background:var(--panel);border-radius:8px;padding:8px;margin-bottom:8px;font-size:12px}
 .match-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}
@@ -274,7 +282,7 @@ summary{font-weight:700;cursor:pointer}
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.16-launch-wait';
+const APP_VERSION = 'v0.9.17-pod-invuln-compact-exp';
 const APP_UPDATED = '2026-12-28';
 
 window.addEventListener('error',e=>{
@@ -774,32 +782,33 @@ function openExpResult(expInfo){
   const pPct=expInfo.playerLv>=MAX_LV?100:Math.min(100,expInfo.playerExp/expInfo.playerNeed*100);
   const pBadge=expInfo.gainedLv>0?`<span class="lv-up-badge">Lv.UP!</span>`:'';
   const pHtml=`
-    <div class="exp-sec-title">プレイヤー</div>
-    <div class="exp-row">
-      <div class="exp-row-top">
-        <span>${escapeHtml(currentUser)}（Lv.${expInfo.playerBeforeLv} → Lv.${expInfo.playerLv}）${pBadge}</span>
-        <span class="exp-gain">+${expInfo.pExpGain} EXP</span>
+    <div class="exp-grid">
+      <div class="exp-row full">
+        <div class="exp-row-top">
+          <span>${escapeHtml(currentUser)}（Lv.${expInfo.playerBeforeLv}→Lv.${expInfo.playerLv}）${pBadge}</span>
+          <span class="exp-gain">+${expInfo.pExpGain} EXP (${expInfo.playerLv>=MAX_LV?'MAX':expInfo.playerExp+'/'+expInfo.playerNeed})</span>
+        </div>
+        <div class="exp-meter"><i style="width:${pPct}%"></i></div>
       </div>
-      <div class="lv-sub">EXP ${expInfo.playerLv>=MAX_LV?'MAX':expInfo.playerExp+' / '+expInfo.playerNeed}</div>
-      <div class="exp-meter"><i style="width:${pPct}%"></i></div>
     </div>`;
 
   const rowHtml=(title,list)=>`
     <div class="exp-sec-title">${title}</div>
-    ${list.map(it=>{
-      const pct=it.afterLv>=MAX_LV?100:Math.min(100,it.exp/it.need*100);
-      const badge=it.gainedLv>0?`<span class="lv-up-badge">Lv.UP!</span>`:'';
-      return `<div class="exp-row">
-        <div class="exp-row-top">
-          <span>${escapeHtml(it.name)}（Lv.${it.beforeLv} → Lv.${it.afterLv}）${badge}</span>
-          <span class="exp-gain">+${it.expGain} EXP</span>
-        </div>
-        <div class="lv-sub">EXP ${it.afterLv>=MAX_LV?'MAX':it.exp+' / '+it.need}</div>
-        <div class="exp-meter"><i style="width:${pct}%"></i></div>
-      </div>`;
-    }).join('')}`;
+    <div class="exp-grid">
+      ${list.map(it=>{
+        const pct=it.afterLv>=MAX_LV?100:Math.min(100,it.exp/it.need*100);
+        const badge=it.gainedLv>0?`<span class="lv-up-badge">UP</span>`:'';
+        return `<div class="exp-row">
+          <div class="exp-row-top">
+            <span>${escapeHtml(it.name)} ${it.beforeLv}→${it.afterLv}${badge}</span>
+            <span class="exp-gain">+${it.expGain}</span>
+          </div>
+          <div class="exp-meter"><i style="width:${pct}%"></i></div>
+        </div>`;
+      }).join('')}
+    </div>`;
 
-  $('exp-body').innerHTML=pHtml+rowHtml('出撃MS',expInfo.msResults||[])+rowHtml('出撃PL',expInfo.plResults||[]);
+  $('exp-body').innerHTML=pHtml+rowHtml('MS',expInfo.msResults||[])+rowHtml('PL',expInfo.plResults||[]);
   $('exp-modal').classList.add('open');
 }
 $('close-exp').onclick=()=>{
@@ -929,7 +938,7 @@ const mainRange=u=>TYPES[u.t][4];
 const siegeAdv=u=>R[u.t]==='制圧'?1.5:1;
 let cost,tip='',tipEnd=0;
 const adv=(a,b)=>R[a.t]==='殲滅'&&R[b.t]==='防衛'?1.5:1;
-const guard=(team,near)=>U.some(d=>d.team===team&&!d.down&&R[d.t]==='防衛'&&near(d))?.2:1;
+const guard=(team,near)=>U.some(d=>d.team===team&&!d.down&&!d.launch&&R[d.t]==='防衛'&&near(d))?.2:1;
 const zone=(t,p)=>(t?p.y<=260:p.y>=260)||P.some(b=>b.team!==t&&b.hp<=0&&Math.hypot(b.x-p.x,b.y-p.y)<=60);
 
 function deploy(u,p){
@@ -999,6 +1008,7 @@ function pos(e){const r=cv.getBoundingClientRect(),s=Math.min(r.width/360,r.heig
 cv.onpointerdown=e=>{if(over||ending||sel<0)return;const p=pos(e);if(p.x<0||p.x>360||p.y<0||p.y>520)return;if(deploy(mine(sel),p))sel=-1};
 
 function hurt(v,d,attacker){
+  if(!v||v.down||v.launch)return;
   v.hp-=d*(.7+Math.random()*.6);
   if(v.hp<=0){
     v.down=16;v.lock=null;v.aggro=false;v.moveLane=false;v.launch=null;
