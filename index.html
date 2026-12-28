@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.38-hud-overlay-decimal
+  Version: v0.9.39-ab-deck-layout
   Updated: 2026-12-29
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.38)</title>
+<title>星界戦線 5対5 (v0.9.39)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -29,18 +29,10 @@ body{
   padding-top:max(2px,env(safe-area-inset-top,0px));padding-bottom:max(2px,env(safe-area-inset-bottom,0px));
 }
 #hud{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:5px;padding:2px 4px;font-weight:800;font-size:12px;flex-shrink:0;font-variant-numeric:tabular-nums}
-#hud .side{
-  position:relative;overflow:hidden;padding:5px 9px;border-radius:8px;background:var(--panel);
-  border:1px solid rgba(128,128,128,.28);display:flex;justify-content:space-between;align-items:center;gap:4px;
-}
-#hud .side .bg-gauge{
-  position:absolute;inset:0 auto 0 0;width:100%;opacity:.28;pointer-events:none;transition:width .12s linear;
-}
-#hud .side.my-side .bg-gauge{background:var(--me)}
-#hud .side.en-side .bg-gauge{left:auto;right:0;background:#e11d48}
-#hud .side.en-side{flex-direction:row-reverse}
-#hud .side span:not(.bg-gauge){position:relative;z-index:1}
-#hud #my{color:var(--me)}#hud #en{color:#e11d48}
+#hud .side{position:relative;overflow:hidden;padding:5px 9px;border-radius:8px;background:var(--panel);border:1px solid rgba(128,128,128,.28);display:flex;justify-content:space-between;align-items:center;gap:4px}
+#hud .side .bg-gauge{position:absolute;inset:0 auto 0 0;width:100%;opacity:.28;pointer-events:none;transition:width .12s linear}
+#hud .side.my-side .bg-gauge{background:var(--me)}#hud .side.en-side .bg-gauge{left:auto;right:0;background:#e11d48}#hud .side.en-side{flex-direction:row-reverse}
+#hud .side span:not(.bg-gauge){position:relative;z-index:1}#hud #my{color:var(--me)}#hud #en{color:#e11d48}
 #time{padding:4px 10px;border-radius:999px;background:#0f172a;color:#f8fafc;border:2px solid #38bdf8;font-size:12px;letter-spacing:.03em;box-shadow:0 0 8px rgba(56,189,248,.25);white-space:nowrap}
 #time.warn{border-color:#fb7185;background:#4c0519;color:#ffe4e6;box-shadow:0 0 10px rgba(251,113,133,.5)}
 canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-radius:6px;display:block}
@@ -59,9 +51,10 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
 .card.drag{border-color:var(--me);transform:scale(1.05)}.card.flick-left{transform:translateX(-14px) rotate(-3deg)}.card.flick-right{transform:translateX(14px) rotate(3deg)}.card.flick-down{transform:translateY(12px) scale(.97)}.card.flick-deny{transform:translateX(-5px)}
 .card .hp-bar{display:block;height:5px;background:rgba(0,0,0,.22);margin-top:auto}.card .hp-bar i{display:block;height:100%;background:var(--me)}.card.sp-ready .hp-bar{height:7px;background:#bbf7d0}.card.sp-ready .hp-bar i{background:var(--ok)}
 
-#ov{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,460px);background:var(--bg);display:block;padding:12px 10px 24px;line-height:1.6;overflow-y:auto;touch-action:auto;z-index:20}
-#ov h1{margin:0 0 6px;font-size:22px}summary{font-weight:700;cursor:pointer}
-.acct,.slot-bar,.lv-box,.mode-box{background:var(--panel);border-radius:8px;padding:8px;margin:8px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+/* 編成画面（縦画面デッキシミュレーター参考レイアウト） */
+#ov{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,460px);background:var(--bg);display:block;padding:10px 8px 24px;line-height:1.45;overflow-y:auto;touch-action:auto;z-index:20}
+#ov h1{margin:0 0 6px;font-size:21px}summary{font-weight:700;cursor:pointer}
+.acct,.slot-bar,.lv-box,.mode-box{background:var(--panel);border-radius:8px;padding:7px 8px;margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;border:1px solid rgba(128,128,128,.16)}
 .lv-box{justify-content:space-between;font-weight:700}.lv-sub{font-size:11px;opacity:.85;font-weight:600}
 .money-pills{display:flex;gap:5px;flex-wrap:wrap}.gold-pill{padding:2px 8px;border-radius:999px;background:rgba(168,90,0,.15);color:var(--hot);font-weight:800;font-size:11px}.silver-pill{padding:2px 8px;border-radius:999px;background:rgba(100,116,139,.18);color:var(--silver);font-weight:800;font-size:11px}
 .acct select,.acct input,.slot-bar input,.mode-box select{padding:5px 7px;border-radius:5px;border:1px solid rgba(128,128,128,.45);background:var(--bg);color:var(--ink);font-size:12px}
@@ -70,19 +63,34 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
 .slot-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:100%}.slot-tabs button.active{background:var(--me);color:#fff}
 .acct button.sub,.slot-bar button.sub{border-color:rgba(128,128,128,.5);color:var(--ink)}
 .mode-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}.mode-tabs button{padding:6px;border-radius:6px;border:2px solid var(--me);background:var(--bg);color:var(--me);font-weight:800;font-size:12px;cursor:pointer}.mode-tabs button.active{background:var(--me);color:#fff}
-.meta-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}#total{display:inline-block;border:2px solid var(--ink);padding:2px 12px;font-size:17px}
+.meta-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:7px 0}#total{display:inline-block;border:2px solid var(--ink);border-radius:6px;padding:2px 12px;font-size:17px;background:var(--panel)}
 .meta-btns{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}.meta-btns button{padding:6px 10px;border-radius:6px;border:2px solid var(--me);background:var(--panel);color:var(--me);font-weight:700;font-size:12px;cursor:pointer}#open-gacha{border-color:var(--hot);color:var(--hot)}
 #deck{display:block;width:100%}.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px}
-.tabs button{display:flex;flex-direction:column;align-items:stretch;gap:2px;background:var(--role);color:#101828;border:3px solid transparent;border-radius:6px;padding:3px;min-width:0;cursor:pointer}.tabs button.on{border-color:var(--ink)}
-.tabs .thumb{display:flex;align-items:center;justify-content:center;width:100%;height:44px;border-radius:3px;overflow:hidden;background:rgba(0,0,0,.14);font-size:10px;font-weight:700;line-height:1.1;position:relative;text-align:center}.tabs small{display:block;font-weight:700;font-size:11px;text-align:center;line-height:1.2}
-#deck section{background:var(--panel);border-radius:8px;border-left:6px solid var(--role);padding:8px;margin-bottom:10px;font-size:12px}
-.head{display:flex;gap:8px;align-items:stretch}.art{display:flex;gap:4px;flex:none}.art .abox{width:72px;height:96px;border-radius:4px;overflow:hidden;background:var(--role);color:#101828;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;text-align:center;position:relative;padding:2px}
-.sel2{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}.sel2 select{width:100%;min-height:34px;font-size:13px;padding:4px 6px;border-radius:4px;background:var(--bg);color:var(--ink);border:1px solid rgba(128,128,128,.45)}
-.lv-tag{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;font-weight:700}.skill-note{font-size:10px;padding:4px 6px;border-radius:5px;background:rgba(128,128,128,.12);margin-top:6px;line-height:1.35}
-.type{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 6px;background:var(--role);color:#101828;border-radius:4px;padding:4px 6px;margin:8px 0}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}.nums{display:flex;gap:4px;align-items:baseline;flex-wrap:wrap}.nums small{font-size:9px;opacity:.85}.nums b{margin-left:auto;font-size:13px}
-.stack-bar{display:flex;height:8px;background:rgba(128,128,128,.22);border-radius:3px;overflow:hidden;margin-top:2px}.stack-bar span{display:block;height:100%;transition:width .2s ease}
-.thumb img,.abox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0;transition:opacity .12s}.thumb img.ok,.abox img.ok{opacity:1}
+.tabs button{display:flex;flex-direction:column;align-items:stretch;gap:2px;background:var(--role);color:#101828;border:3px solid transparent;border-radius:7px;padding:3px;min-width:0;cursor:pointer}.tabs button.on{border-color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.tabs .thumb{display:flex;align-items:center;justify-content:center;width:100%;height:42px;border-radius:4px;overflow:hidden;background:rgba(0,0,0,.14);font-size:10px;font-weight:700;line-height:1.1;position:relative;text-align:center}.tabs small{display:block;font-weight:800;font-size:10px;text-align:center;line-height:1.2}
+
+.ab-sheet{background:var(--panel);border-radius:10px;border:2px solid var(--role);overflow:hidden;margin-bottom:10px;font-size:12px}
+.ab-top{display:grid;grid-template-columns:96px 1fr;gap:8px;padding:8px;background:rgba(128,128,128,.06)}
+.ab-arts{display:flex;flex-direction:column;gap:4px}
+.ab-art-box{position:relative;height:66px;border-radius:6px;overflow:hidden;background:var(--role);color:#101828;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;border:1px solid rgba(0,0,0,.15)}
+.ab-cost-badge{position:absolute;top:3px;left:3px;z-index:2;background:rgba(15,23,42,.88);color:#fff;font-size:10px;font-weight:900;padding:1px 5px;border-radius:999px}
+.ab-role-badge{margin-top:auto;background:var(--role);color:#101828;font-weight:900;text-align:center;padding:3px 4px;border-radius:6px;font-size:11px}
+.ab-right{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ab-select-row{display:flex;gap:6px;align-items:center}
+.ab-select-row select{flex:1;min-width:0;min-height:34px;font-size:12px;font-weight:700;padding:4px 6px;border-radius:5px;background:var(--bg);color:var(--ink);border:1px solid rgba(128,128,128,.45)}
+.ab-lv-pill{padding:3px 7px;border-radius:5px;background:var(--bg);border:1px solid rgba(128,128,128,.35);font-size:11px;font-weight:800;white-space:nowrap}
+.ab-stat-table{display:flex;flex-direction:column;gap:5px;background:var(--bg);padding:6px;border-radius:6px;border:1px solid rgba(128,128,128,.2)}
+.ab-stat-row{display:grid;grid-template-columns:46px 1fr 44px;gap:6px;align-items:center;font-size:11px}
+.ab-stat-lbl{font-weight:800}
+.ab-stat-num{text-align:right;font-weight:900;font-variant-numeric:tabular-nums}
+.ab-sub-nums{font-size:9px;opacity:.8;margin-bottom:1px;font-variant-numeric:tabular-nums}
+.stack-bar{display:flex;height:8px;background:rgba(128,128,128,.22);border-radius:3px;overflow:hidden}
+.stack-bar span{display:block;height:100%;transition:width .2s ease}
+.ab-meta-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 8px 8px;font-size:11px}
+.ab-meta-cell{background:var(--bg);border-radius:6px;padding:4px 6px;border:1px solid rgba(128,128,128,.2);text-align:center;font-weight:700}
+.ab-skills{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 8px;font-size:10px}
+.ab-skill-box{background:var(--bg);border-radius:6px;padding:5px 7px;border-left:4px solid var(--role);line-height:1.35}
+.thumb img,.ab-art-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0;transition:opacity .12s}.thumb img.ok,.ab-art-box img.ok{opacity:1}
 button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;border:2px solid var(--hot);background:var(--panel);color:var(--hot);cursor:pointer;flex-shrink:0}#go{position:sticky;bottom:0;width:100%;margin:8px 0 0}#err{color:#c62828;font-size:12px;white-space:pre-wrap;margin:6px 0}
 
 #hist-modal,#exp-modal,#gacha-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:40;align-items:center;justify-content:center;padding:8px}
@@ -119,15 +127,9 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 <body>
 <div id="boot-err"></div>
 <div id="hud">
-  <div class="side my-side">
-    <span class="bg-gauge" id="my-bar" style="width:100%"></span>
-    <span>自軍</span><span id="my">1600</span>
-  </div>
+  <div class="side my-side"><span class="bg-gauge" id="my-bar" style="width:100%"></span><span>自軍</span><span id="my">1600</span></div>
   <span id="time">残り 100秒</span>
-  <div class="side en-side">
-    <span class="bg-gauge" id="en-bar" style="width:100%"></span>
-    <span>敵軍</span><span id="en">1600</span>
-  </div>
+  <div class="side en-side"><span class="bg-gauge" id="en-bar" style="width:100%"></span><span>敵軍</span><span id="en">1600</span></div>
 </div>
 <canvas id="c" width="360" height="520"></canvas>
 <div id="gauge-bar">
@@ -192,7 +194,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.38-hud-overlay-decimal';
+const APP_VERSION = 'v0.9.39-ab-deck-layout';
 const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
@@ -367,13 +369,60 @@ function editor(){
     const msOpts=(sel)=>MS.map((x,n)=>{if(x[9]==='BOSS_LL'&&!ownedSet.has(n))return'';const info=currentAccount.msMat?.[n]||{mat:0,tune:0};const own=ownedSet.has(n);return'<option value="'+n+'"'+(n===sel?' selected':'')+(own?'':' disabled')+'>['+(x[10]||'R')+'] '+x[0]+' ['+(x[9]||'M')+'] [Lv.'+info.tune+']'+(own?'':' (未所持)')+'</option>'}).join('');
     const plOpts=(sel)=>PL.map((x,n)=>{const lv=currentAccount.plProg?.[n]?.lv||1;return'<option value="'+n+'"'+(n===sel?' selected':'')+'>'+x[1]+'・'+x[0]+' (Lv.'+lv+')</option>'}).join('');
     const tabs='<div class="tabs">'+deck.map((d,k)=>'<button type="button" data-s="'+k+'" class="'+(k===pick?'on':'')+'" style="--role:'+roleCol[PL[d[1]][1]]+'"><span class="thumb">'+artLabel(0,d[0])+artImg(0,d[0])+'</span><span class="thumb">'+artLabel(1,d[1])+artImg(1,d[1])+'</span><small>'+PL[d[1]][1]+' '+price(d)+'</small></button>').join('')+'</div>';
+
     const d=deck[pick],a=MS[d[0]],b=PL[d[1]],T=stats(d,true),mb=getMsBonus(d[0],true),pb=getPlBonus(d[1],true);
-    const stackBar5=(label,msBase,plBase,msTuneAdd,plLvAdd,pLvAdd,max,hue,sat)=>{
-      const total=msBase+plBase+msTuneAdd+plLvAdd+pLvAdd,pct=v=>Math.max(0,Math.min(100,v/max*100));
-      return'<div><div class="nums">'+label+'<small>'+msBase+'+'+plBase+'+'+msTuneAdd+'+'+plLvAdd+'+'+pLvAdd+'</small><b>'+total+'</b></div><div class="stack-bar"><span style="width:'+pct(msBase)+'%;background:hsl('+hue+' '+sat+'% 38%)"></span><span style="width:'+pct(plBase)+'%;background:hsl('+hue+' '+sat+'% 50%)"></span><span style="width:'+pct(msTuneAdd)+'%;background:hsl('+hue+' '+sat+'% 62%)"></span><span style="width:'+pct(plLvAdd)+'%;background:hsl('+hue+' '+sat+'% 74%)"></span><span style="width:'+pct(pLvAdd)+'%;background:hsl('+hue+' '+sat+'% 86%)"></span></div></div>';
+    const bar5=(msBase,plBase,msTuneAdd,plLvAdd,pLvAdd,max,hue,sat)=>{
+      const pct=v=>Math.max(0,Math.min(100,v/max*100));
+      return'<div class="stack-bar"><span style="width:'+pct(msBase)+'%;background:hsl('+hue+' '+sat+'% 38%)"></span><span style="width:'+pct(plBase)+'%;background:hsl('+hue+' '+sat+'% 50%)"></span><span style="width:'+pct(msTuneAdd)+'%;background:hsl('+hue+' '+sat+'% 62%)"></span><span style="width:'+pct(plLvAdd)+'%;background:hsl('+hue+' '+sat+'% 74%)"></span><span style="width:'+pct(pLvAdd)+'%;background:hsl('+hue+' '+sat+'% 86%)"></span></div>';
     };
-    const detail='<section style="--role:'+roleCol[b[1]]+'"><div class="head"><div class="art"><div class="abox">'+artLabel(0,d[0])+artImg(0,d[0])+'</div><div class="abox">'+artLabel(1,d[1])+artImg(1,d[1])+'</div></div><div class="sel2"><div class="lv-tag"><span>'+(a[10]||'R')+' / サイズ:'+(a[9]||'M')+' ／ MS Lv.'+mb.tune+'/'+MAX_TUNE+' ／ PL Lv.'+pb.lv+'/'+MAX_LV+'</span></div><select data-k="'+pick+'" data-j="0" aria-label="MS'+(pick+1)+'">'+msOpts(d[0])+'</select><select data-k="'+pick+'" data-j="1" aria-label="PL'+(pick+1)+'">'+plOpts(d[1])+'</select></div></div><div class="type"><b>'+b[1]+'</b><span>コスト <b>'+price(d)+'</b>（'+a[1]+'+'+b[2]+'）</span><span>射程 '+T[5]+'/100</span><span>必殺 '+T[7]+'</span></div><div class="stats">'+stackBar5('機動力',a[6],b[6],mb.spd,pb.spd,mb.pSpd,500,186,68)+stackBar5('HP',a[2],b[3],mb.hp,pb.hp,mb.pHp,1800,302,72)+stackBar5('遠距離',a[3],b[4],mb.far,pb.far,mb.pFar,1200,172,58)+stackBar5('近距離',a[4],b[5],mb.near,pb.near,mb.pNear,1200,220,90)+'</div><div class="skill-note">MS: '+escapeHtml(MS_SKILL_TEXT[a[11]||'none'])+' ／ PL: '+escapeHtml(PL_SKILL_TEXT[b[7]||'l_boost'])+'</div></section>';
-    box.innerHTML=tabs+detail;$('total').textContent='総コスト '+deck.reduce((n,x)=>n+price(x),0);
+    const statRow=(lbl,msB,plB,msA,plA,pA,max,hue,sat)=>`
+      <div class="ab-stat-row">
+        <div class="ab-stat-lbl">${lbl}</div>
+        <div>
+          <div class="ab-sub-nums">${msB}+${plB}+${msA}+${plA}+${pA}</div>
+          ${bar5(msB,plB,msA,plA,pA,max,hue,sat)}
+        </div>
+        <div class="ab-stat-num">${msB+plB+msA+plA+pA}</div>
+      </div>`;
+
+    const sheet=`
+      <div class="ab-sheet" style="--role:${roleCol[b[1]]}">
+        <div class="ab-top">
+          <div class="ab-arts">
+            <div class="ab-art-box"><span class="ab-cost-badge">C${price(d)}</span>${artLabel(0,d[0])}${artImg(0,d[0])}</div>
+            <div class="ab-art-box">${artLabel(1,d[1])}${artImg(1,d[1])}</div>
+            <div class="ab-role-badge">${b[1]} / ${a[9]||'M'}</div>
+          </div>
+          <div class="ab-right">
+            <div class="ab-select-row">
+              <select data-k="${pick}" data-j="0" aria-label="MS${pick+1}">${msOpts(d[0])}</select>
+              <span class="ab-lv-pill">Lv.${mb.tune}</span>
+            </div>
+            <div class="ab-select-row">
+              <select data-k="${pick}" data-j="1" aria-label="PL${pick+1}">${plOpts(d[1])}</select>
+              <span class="ab-lv-pill">Lv.${pb.lv}</span>
+            </div>
+            <div class="ab-stat-table">
+              ${statRow('機動',a[6],b[6],mb.spd,pb.spd,mb.pSpd,500,186,68)}
+              ${statRow('遠攻',a[3],b[4],mb.far,pb.far,mb.pFar,1200,172,58)}
+              ${statRow('近攻',a[4],b[5],mb.near,pb.near,mb.pNear,1200,220,90)}
+              ${statRow('HP',a[2],b[3],mb.hp,pb.hp,mb.pHp,1800,302,72)}
+            </div>
+          </div>
+        </div>
+        <div class="ab-meta-strip">
+          <div class="ab-meta-cell">レア: <b>${a[10]||'R'}</b></div>
+          <div class="ab-meta-cell">射程: <b>${T[5]}/100</b></div>
+          <div class="ab-meta-cell">SP威力: <b>${T[7]}</b></div>
+        </div>
+        <div class="ab-skills">
+          <div class="ab-skill-box"><b>MSスキル</b><br>${escapeHtml(MS_SKILL_TEXT[a[11]||'none'])}</div>
+          <div class="ab-skill-box"><b>PLスキル</b><br>${escapeHtml(PL_SKILL_TEXT[b[7]||'l_boost'])}</div>
+        </div>
+      </div>`;
+
+    box.innerHTML=tabs+sheet;
+    $('total').textContent='総コスト '+deck.reduce((n,x)=>n+price(x),0);
   }catch(e){$('err').textContent='編成描画エラー: '+(e&&e.message?e.message:e)}
 }
 
