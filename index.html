@@ -1028,4 +1028,131 @@ function step(dt){
       if(u.launch){u.launch.t+=dt;const p=Math.min(1,u.launch.t/u.launch.dur),ease=1-Math.pow(1-p,3);u.x=u.launch.sx+(u.launch.tx-u.launch.sx)*ease;u.y=u.launch.sy+(u.launch.ty-u.launch.sy)*ease;if(p>=1){u.x=u.launch.tx;u.y=u.launch.ty;u.tx=u.x;u.ty=u.y;u.cool=Math.max(u.cool,.25);u.launch=null}continue}
       const lo=u.lane?195:12,hi=u.lane?348:165,homeY=u.team?60:460,laneCenterX=u.lane?295:65;
       let tx=u.tx,ty=u.ty;
-      if(u.moveLane){if(Math.abs(u.y-homeY)>24){tx=u.x<1
+      if(u.moveLane){if(Math.abs(u.y-homeY)>24){tx=u.x<180?Math.max(u.x,125):Math.min(u.x,235);ty=homeY}else{tx=laneCenterX;ty=homeY;if(Math.abs(u.x-laneCenterX)<32)u.moveLane=false}}
+      else if(R[u.t]==='防衛'){
+        const clamped=clampDefenseTarget(u,{x:tx,y:ty});
+        tx=clamped.x;ty=clamped.y;
+      }
+      else if(!u.aggro){const switching=band(u)&&+(u.x>180)!==u.lane;if(switching){tx=u.x<180?Math.max(u.x,125):Math.min(u.x,235);ty=homeY}else{const enter=band(u)||(u.y<=100&&u.ty>100)||(u.y>=420&&u.ty<420);if(enter){tx=Math.max(lo,Math.min(hi,tx));if(u.x<lo||u.x>hi)ty=u.y}}}
+      const d=Math.hypot(tx-u.x,ty-u.y);if(d>2.5){const spd=u.moveLane?T[5]*1.2:T[5],m=Math.min(d,spd*dt);u.x+=(tx-u.x)/d*m;u.y+=(ty-u.y)/d*m}
+      u.x=Math.max(16,Math.min(344,u.x));u.y=Math.max(24,Math.min(488,u.y));
+      if(R[u.t]==='防衛'&&!u.moveLane){
+        const clampedPos=clampDefenseTarget(u,{x:u.x,y:u.y});
+        u.x=clampedPos.x;u.y=clampedPos.y;
+      }
+      u.cool-=dt;if(u.cool>0)continue;
+      if(!validLock(u)){u.lock=null;u.aggro=false}
+      let f=null;
+      if(R[u.t]!=='制圧'){if(u.lock){if(u.aggro||dist(u,u.lock)<=r+6)f=u.lock}else{const near=U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&(R[u.t]!=='防衛'||withinDefenseLeash(u,v))&&dist(u,v)<=r&&sees(u,v)).sort((a,b)=>dist(u,a)-dist(u,b))[0];if(near){u.lock=near;u.aggro=false;f=near}}}
+      const by=u.team?502:18,s=P.find(p=>p.team!==u.team&&p.hp>0&&+(p.x>180)===u.lane&&dist(u,p)<=r);
+      if(f){hurt(f,(dist(u,f)<=36?T[6]:T[3])*adv(u,f),u);fx.push({a:u,x:f.x,y:f.y,l:.15,w:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,40/T[5]))}
+      else if(s){s.hp-=(dist(u,s)<=44?T[6]:T[3])*guard(s.team,d=>dist(d,s)<90)*siegeAdv(u);checkPostBreak(s);fx.push({a:u,x:s.x,y:s.y,l:.15,w:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,40/T[5]))}
+      else if(Math.abs(u.y-by)<=r){bases[1-u.team]-=(Math.abs(u.y-by)<=44?T[6]:T[3])*guard(1-u.team,d=>Math.abs(d.y-by)<90)*siegeAdv(u);triggerShipBreaks();fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});u.cool=Math.max(.6,Math.min(1.5,40/T[5]))}
+    }
+    const A=U.filter(u=>!u.down&&!u.launch),maxPush=120*dt;
+    for(let i=0;i<A.length;i++){const a=A[i];for(let j=i+1;j<A.length;j++){const b=A[j];if(!sees(a,b))continue;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=24)continue;if(!d){dx=1;dy=0;d=1}const push=Math.min(maxPush,(24-d)*.35)/d;if(!a.moveLane){a.x-=dx*push;a.y-=dy*push}if(!b.moveLane){b.x+=dx*push;b.y+=dy*push}}}
+    for(const a of A){for(const p of P){if(p.hp<=0)continue;let dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);if(d>=24)continue;if(!d){dy=a.team?1:-1;dx=0;d=1}const push=Math.min(maxPush,(24-d)*.45)/d;if(!a.moveLane){a.x+=dx*push;a.y+=dy*push}}a.x=Math.max(16,Math.min(344,a.x));a.y=Math.max(24,Math.min(488,a.y));if(band(a)&&!a.moveLane&&!a.aggro)a.x=a.lane?Math.max(195,a.x):Math.min(165,a.x)}
+  }
+  fx=fx.filter(f=>(f.l-=dt)>0);
+  for(const ex of explosions){ex.l-=dt;const prog=1-Math.max(0,ex.l)/ex.maxL;ex.r=6+(ex.maxR-6)*(1-Math.pow(1-prog,2.2));for(const sp of ex.sparks){sp.l-=dt;sp.x+=sp.vx*dt;sp.y+=sp.vy*dt;sp.vx*=Math.pow(.25,dt);sp.vy*=Math.pow(.25,dt)}}
+  explosions=explosions.filter(ex=>ex.l>0);
+  if(shakeTime>0)shakeTime=Math.max(0,shakeTime-dt);
+  if(!ending&&(bases[0]<=0||bases[1]<=0))beginEndSequence('ship');
+  else if(!ending&&time<=0)beginEndSequence('time');
+  else if(ending){endTimer-=dt;if(endTimer<=0&&explosions.length===0)finishEnd()}
+}
+function finishEnd(){
+  over=true;ending=false;slowMo=1;
+  const[a,b]=bases,expInfo=!recorded?(recorded=true,recordMatch(a,b)):null;
+  const resText=(a===b?'引き分け':a>b?'勝利':'敗北')+' '+Math.max(0,a|0)+' - '+Math.max(0,b|0);
+  $('title').textContent=expInfo?(resText+'  (+'+expInfo.pExpGain+' EXP / +'+expInfo.goldGain+'G / +'+expInfo.silverGain+'S)'):resText;
+  $('go').textContent='このデッキで対戦する';editor();openExpResult(expInfo);
+}
+
+const teamCol=t=>t?'#ff6b5e':'#55b4ff',roleBg={'制圧':'#2563eb','殲滅':'#dc2626','防衛':'#16a34a'};
+function drawMothership(t){
+  const hp=Math.max(0,bases[t]|0),mPos={x:180,y:t?18:502},dir=t?1:-1;
+  const isGuarded=hp>0&&guard(t,d=>dist(d,mPos)<110)<1;
+  const hullCol=hp>0?(t?'#4c141d':'#122b4d'):'#262b36',trimCol=hp>0?(t?'#ff6b5e':'#55b4ff'):'#64748b',glowCol=hp>0?(t?'#ff9f1c':'#38bdf8'):'#475569';
+  g.save();g.translate(180,t?24:496);g.scale(1,dir);
+  if(hp>0){const pulse=.75+.25*Math.sin(performance.now()*.015);g.fillStyle=glowCol;g.globalAlpha=.65*pulse;g.beginPath();g.moveTo(-26,-20);g.lineTo(-34,-34);g.lineTo(-18,-20);g.moveTo(26,-20);g.lineTo(34,-34);g.lineTo(18,-20);g.fill();g.globalAlpha=1}
+  g.fillStyle=hullCol;g.strokeStyle=trimCol;g.lineWidth=2;g.beginPath();g.moveTo(0,26);g.lineTo(28,8);g.lineTo(78,-8);g.lineTo(66,-21);g.lineTo(22,-14);g.lineTo(0,-24);g.lineTo(-22,-14);g.lineTo(-66,-21);g.lineTo(-78,-8);g.lineTo(-28,8);g.closePath();g.fill();g.stroke();
+  g.fillStyle=trimCol;g.globalAlpha=.35;g.fillRect(-16,-10,32,26);g.globalAlpha=1;g.beginPath();g.moveTo(-42,-12);g.lineTo(-18,4);g.moveTo(42,-12);g.lineTo(18,4);g.stroke();
+  g.fillStyle=hp>0?'#fff3b0':'#475569';g.beginPath();g.arc(0,4,5.5,0,Math.PI*2);g.fill();
+  if(isGuarded){g.strokeStyle='#ffd166';g.lineWidth=3;g.strokeRect(-84,-25,168,55)}
+  g.restore();
+  const barY=t?4:504;
+  g.fillStyle=teamCol(t)+'33';g.fillRect(110,barY,140,12);g.fillStyle=teamCol(t);g.fillRect(110,barY,140*hp/1000,12);
+  if(isGuarded){g.strokeStyle='#ffd166';g.lineWidth=2;g.strokeRect(109,barY-1,142,14)}
+  g.textAlign='center';g.font='700 10px system-ui';g.fillStyle='#fff';g.fillText(hp>0?('母艦 HP '+hp):'母艦 撃破',180,t?38:492);
+}
+function draw(){
+  g.save();
+  if(shakeTime>0){const mag=shakeMag*(shakeTime/.4);g.translate((Math.random()-.5)*mag*2,(Math.random()-.5)*mag*2)}
+  g.fillStyle='#071022';g.fillRect(0,0,360,520);
+  g.fillStyle='#8fa3c8';for(let i=0;i<60;i++)g.fillRect(i*137%360,i*89%520,1.5,1.5);
+  for(const t of[0,1]){g.fillStyle=teamCol(t)+'22';g.fillRect(0,t?0:445,360,75)}
+  drawMothership(1);drawMothership(0);
+  g.textAlign='center';g.font='700 11px system-ui';
+  for(const p of P){
+    const h=Math.max(0,p.hp);
+    g.fillStyle=h?teamCol(p.team)+'88':'#555';g.fillRect(p.x-15,p.y-11,30,22);g.fillStyle='#fff';g.fillText(h?String(h|0):'破壊',p.x,p.y+4);
+    g.fillStyle='#7ee08a';g.fillRect(p.x-15,p.y+13,30*h/300,3);
+    if(h&&guard(p.team,d=>dist(d,p)<90)<1){g.strokeStyle='#ffd166';g.lineWidth=3;g.strokeRect(p.x-18,p.y-14,36,33)}
+  }
+  if(sel>=0){g.fillStyle='#ffd16626';g.fillRect(0,260,360,260);for(const b of P)if(b.team&&b.hp<=0){g.beginPath();g.arc(b.x,b.y,60,0,7);g.fill()}}
+  g.fillStyle='#8fa3c8';g.fillRect(177,100,6,320);
+  for(const f of fx){g.strokeStyle=f.w>2?'#ffd166':teamCol(f.team);g.lineWidth=f.w;g.beginPath();g.moveTo(f.a.x,f.a.y);g.lineTo(f.x,f.y);g.stroke()}
+  for(const ex of explosions){
+    const alpha=Math.max(0,ex.l/ex.maxL);
+    g.save();g.globalAlpha=alpha;g.fillStyle='#fff3b0';g.beginPath();g.arc(ex.x,ex.y,ex.r*.42,0,Math.PI*2);g.fill();
+    g.strokeStyle=ex.team?'#ff9f1c':'#72efdd';g.lineWidth=Math.max(1.5,4*alpha);g.beginPath();g.arc(ex.x,ex.y,ex.r,0,Math.PI*2);g.stroke();
+    for(const sp of ex.sparks){if(sp.l<=0)continue;g.globalAlpha=Math.max(0,sp.l/.65);g.fillStyle='#ffd166';g.beginPath();g.arc(sp.x,sp.y,sp.r,0,Math.PI*2);g.fill()}
+    g.restore();
+  }
+  g.textAlign='center';
+  for(const u of U){
+    if(u.down)continue;
+    const T=TYPES[u.t],s=!u.team&&u.i===sel,role=R[u.t];
+    if(u.launch){const p=Math.min(1,u.launch.t/u.launch.dur),podR=6+7*p;g.save();g.strokeStyle=teamCol(u.team);g.globalAlpha=.45;g.lineWidth=3;g.beginPath();g.moveTo(u.launch.sx,u.launch.sy);g.lineTo(u.x,u.y);g.stroke();g.globalAlpha=1;g.fillStyle='#fff3b0';g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.fill();g.strokeStyle=teamCol(u.team);g.lineWidth=2.5;g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.stroke();g.restore();continue}
+    if(s){g.strokeStyle='#ffd166';g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.arc(u.x,u.y,mainRange(u),0,7);g.moveTo(u.x,u.y);g.lineTo(u.tx,u.ty);g.stroke();g.setLineDash([])}
+    const headCanvas=getUnitHead(T[10]),r=13;
+    g.save();g.beginPath();g.arc(u.x,u.y,r,0,Math.PI*2);g.closePath();g.fillStyle=teamCol(u.team);g.fill();
+    if(headCanvas){g.clip();g.drawImage(headCanvas,u.x-r,u.y-r,r*2,r*2)}else{g.fillStyle='#071022';g.font='700 11px system-ui';g.fillText(T[0][0],u.x,u.y+4)}
+    g.restore();
+    g.strokeStyle=u.aggro?'#ffd166':teamCol(u.team);g.lineWidth=u.aggro?3:2.5;g.beginPath();g.arc(u.x,u.y,r,0,Math.PI*2);g.stroke();
+    const badgeW=32,badgeH=12,bx=u.x-badgeW/2,by=u.y+r+2;
+    g.fillStyle=roleBg[role]||'#334155';g.fillRect(bx,by,badgeW,badgeH);g.strokeStyle='#071022';g.lineWidth=1;g.strokeRect(bx,by,badgeW,badgeH);
+    g.font='700 9px system-ui';g.fillStyle='#fff';g.fillText(role,u.x,by+9.5);
+    g.fillStyle='rgba(0,0,0,.65)';g.fillRect(u.x-13,u.y-r-7,26,4);g.fillStyle='#7ee08a';g.fillRect(u.x-13,u.y-r-7,26*Math.max(0,u.hp)/T[2],4);
+  }
+  g.restore();
+}
+function renderGaugeHud(){
+  const cVal=Math.min(25,cost[0]),gVal=Math.min(5,gauge[0]),sec=Math.max(0,Math.ceil(time));
+  $('my').textContent='自軍 '+Math.max(0,bases[0]|0);$('en').textContent='敵軍 '+Math.max(0,bases[1]|0);
+  $('time').textContent='残り '+sec+'秒';$('time').classList.toggle('warn',sec<=15);
+  $('cost-txt').textContent=cVal.toFixed(1)+' / 25';$('cost-fill').style.width=Math.min(100,cVal/25*100)+'%';
+  $('sp-txt').textContent=gVal.toFixed(1)+' / 5';
+  $('sp-pips').innerHTML=[0,1,2,3,4].map(k=>{
+    const fill=Math.max(0,Math.min(1,gVal-k))*100,ready=gVal>=2&&k<(gVal|0);
+    return'<span class="'+(ready?'ready':'')+'" style="--fill:'+fill.toFixed(1)+'%"><i></i></span>';
+  }).join('');
+  $('sp-tip').textContent=ending?'撃破演出中':(performance.now()<tipEnd?tip:'下:必殺');
+}
+function loop(now){
+  if(over)return;
+  const rawDt=Math.min(.05,(now-last)/1000)*.8;last=now;step(rawDt*slowMo);draw();renderGaugeHud();
+  [...$('cards').children].forEach((b,i)=>{
+    const u=mine(i),spReady=!u.down&&!u.launch&&gauge[0]>=2&&canHit(u);
+    b.classList.toggle('sel',i===sel);b.classList.toggle('sp-ready',spReady);
+    b.style.opacity=(u.down<0&&cost[0]>=C[i])||(!u.down&&(R[i]==='防衛'||gauge[0]>=2))?1:.58;
+    b.querySelector('.hp-bar i').style.width=(u.down?0:Math.max(0,u.hp)/TYPES[i][2]*100)+'%';
+    b.querySelector('span.st').textContent=(u.launch?'発射中':u.down>0?'復帰 '+Math.ceil(u.down):u.down?'待機':R[i]==='防衛'?'⇔/↓':'↓必殺')+(spReady?'\n★必殺OK':'');
+  });
+  if(!over)requestAnimationFrame(loop);
+}
+$('go').onclick=start;editor();
+</script>
+</body>
+</html>
