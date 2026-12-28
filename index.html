@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.10-stacked-breakdown
+  Version: v0.9.11-card-motion
   Updated: 2026-12-28
   Features:
     - HTML5 Canvas 5v5 対戦（背景・星・レーン線・母艦/小拠点HPバー・役割バッジ・MS顔切り抜き）
@@ -10,12 +10,13 @@
     - ローカルアカウント管理（3デッキスロット切替・名前変更・保存・初期化）
     - 戦績・相手デッキ履歴（現在スロットへの反映対応）
     - プレイヤー／MS／PL 個別Lv・EXP成長とステータス強化（4要素スタックバー・明度差で内訳可視化）
+    - 防衛レーン移動・必殺技入力時のカードフリックモーション
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.10)</title>
+<title>星界戦線 5対5 (v0.9.11)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -41,10 +42,15 @@ canvas{flex:1;min-height:0;width:100%;object-fit:contain;touch-action:none}
 .card{
   background:var(--panel);color:var(--ink);border:2px solid transparent;border-radius:6px;
   padding:4px 2px;font:600 11px system-ui;text-align:center;touch-action:none;cursor:pointer;
+  transition:transform .18s cubic-bezier(.22,1,.36,1),border-color .14s ease;
 }
 .card.sel{border-color:var(--hot)}
 .card span.st{display:block;white-space:pre-line;min-height:2.8em;line-height:1.4}
 .card.drag{border-color:var(--me);transform:scale(1.06)}
+.card.flick-left{transform:translateX(-14px) rotate(-3deg)}
+.card.flick-right{transform:translateX(14px) rotate(3deg)}
+.card.flick-down{transform:translateY(12px) scale(.97)}
+.card.flick-deny{transform:translateX(-5px)}
 .card i{display:block;height:4px;background:var(--me);margin-top:3px;font-style:normal}
 .face{display:flex;height:36px;gap:2px;pointer-events:none;margin-bottom:2px}
 .face .fbox{
@@ -231,7 +237,7 @@ summary{font-weight:700;cursor:pointer}
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.10-stacked-breakdown';
+const APP_VERSION = 'v0.9.11-card-motion';
 const APP_UPDATED = '2026-12-28';
 
 window.addEventListener('error',e=>{
@@ -554,7 +560,6 @@ function editor(){
     const d=deck[pick],a=MS[d[0]],b=PL[d[1]],T=stats(d,true),far='遠:'+Math.round(T[4]/25);
     const mb=getMsBonus(d[0],true),pb=getPlBonus(d[1],true);
 
-    // 4要素（MS基礎・PL基礎・MS Lv分・PL Lv分）を同系色相のまま明度差で積み上げ表示
     const stackBar=(label,msBase,plBase,msLvAdd,plLvAdd,max,hue,sat)=>{
       const total=msBase+plBase+msLvAdd+plLvAdd;
       const pct=v=>Math.max(0,Math.min(100,v/max*100));
@@ -764,6 +769,20 @@ const BASE_RANGE=110,BASE_INTERVAL=2.6,POST_DMG=14,MOTHERSHIP_DMG=22;
 addEventListener('pointerdown',e=>{if(e.target===cv||e.target.closest('.card'))held=true},true);
 for(const n of['pointerup','pointercancel','blur'])addEventListener(n,()=>held=false,true);
 
+const cardAnimTimers=new WeakMap();
+function triggerCardMotion(btn,mode){
+  if(!btn)return;
+  const clsList=['flick-left','flick-right','flick-down','flick-deny'];
+  btn.classList.remove(...clsList);
+  void btn.offsetWidth;
+  const cls=mode==='left'?'flick-left':mode==='right'?'flick-right':mode==='down'?'flick-down':'flick-deny';
+  btn.classList.add(cls);
+  const prev=cardAnimTimers.get(btn);
+  if(prev)clearTimeout(prev);
+  const id=setTimeout(()=>btn.classList.remove(...clsList),220);
+  cardAnimTimers.set(btn,id);
+}
+
 function unit(t,team,i){
   const x=50+i*65,y=team?70:450;
   return{t,team,i,x,y,tx:x,ty:y,hp:TYPES[t][2],sp:0,down:-1,cool:0,lane:i===2?(Math.random()<.5?0:1):+(i>2),lock:null,aggro:false,moveLane:false};
@@ -812,16 +831,27 @@ function cards(){
         const d=e.clientX-x0,v=e.clientY-y0,u=mine(i);if(!armed||u.down)return;
         if(v>18&&v>Math.abs(d)){
           const g0=gauge[0];special(0,u);
-          tip=g0<2?'必殺ゲージが足りません':gauge[0]<g0?'必殺技を発動':'近くに狙える敵がいません';
+          if(g0<2){
+            tip='必殺ゲージが足りません';
+            triggerCardMotion(b,'deny');
+          }else if(gauge[0]<g0){
+            tip='必殺技を発動';
+            triggerCardMotion(b,'down');
+          }else{
+            tip='近くに狙える敵がいません';
+            triggerCardMotion(b,'deny');
+          }
           tipEnd=performance.now()+1500;stop();
         }else if(R[i]==='防衛'&&Math.abs(d)>22&&Math.abs(d)>Math.abs(v)){
           const nextLane=1-u.lane;
           if(cost[0]>=3){
             cost[0]-=3;u.lane=nextLane;u.lock=null;u.aggro=false;u.moveLane=true;think=0;
             tip=nextLane?'右レーンへ防衛移動':'左レーンへ防衛移動';
+            triggerCardMotion(b,nextLane?'right':'left');
             tipEnd=performance.now()+1500;
           }else{
             tip='レーン移動にはコスト3が必要です';
+            triggerCardMotion(b,'deny');
             tipEnd=performance.now()+1500;
           }
           stop();
