@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.53-revival-spell
+  Version: v0.9.54-revival-spell-fix
   Updated: 2026-12-29
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.53)</title>
+<title>星界戦線 5対5 (v0.9.54)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -257,7 +257,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.53-revival-spell';
+const APP_VERSION = 'v0.9.54-revival-spell-fix';
 const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
@@ -386,7 +386,7 @@ function ensureAccount(){
   return cur;
 }
 
-// 復活の呪文（コンパクトJSON + 任意deflate-raw圧縮 + Base64URL + 4文字チェックサム）
+// 復活の呪文（コンパクトJSON + deflate-raw圧縮 + Base64URL + 4文字チェックサム）
 function checksum4(str){
   let h=0x811c9dc5;
   for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}
@@ -409,11 +409,14 @@ function b64UrlToBytes(s){
 }
 async function compressBytes(bytes){
   if(typeof CompressionStream==='function'){
-    const cs=new CompressionStream('deflate-raw');
-    const w=cs.writable.getWriter();
-    w.write(bytes);w.close();
-    const buf=await new Response(cs.readable).arrayBuffer();
-    return{mode:'z',bytes:new Uint8Array(buf)};
+    try{
+      const cs=new CompressionStream('deflate-raw');
+      const w=cs.writable.getWriter();
+      await w.write(bytes);
+      await w.close();
+      const buf=await new Response(cs.readable).arrayBuffer();
+      return{mode:'z',bytes:new Uint8Array(buf)};
+    }catch{}
   }
   return{mode:'r',bytes};
 }
@@ -421,11 +424,13 @@ async function decompressBytes(mode,bytes){
   if(mode==='z'&&typeof DecompressionStream==='function'){
     const ds=new DecompressionStream('deflate-raw');
     const w=ds.writable.getWriter();
-    w.write(bytes);w.close();
+    await w.write(bytes);
+    await w.close();
     const buf=await new Response(ds.readable).arrayBuffer();
     return new Uint8Array(buf);
   }
-  return bytes;
+  if(mode==='r') return bytes;
+  throw new Error('decompress_unsupported');
 }
 function buildCompactSave(username,acc){
   return{
@@ -471,20 +476,24 @@ async function encodeRevivalSpell(username,acc){
   const raw=new TextEncoder().encode(JSON.stringify(buildCompactSave(username,acc)));
   const {mode,bytes}=await compressBytes(raw);
   const body=bytesToB64Url(bytes);
-  const bodyWithPrefix=`SF1-${mode}-${body}`;
-  return `${bodyWithPrefix}-${checksum4(bodyWithPrefix)}`;
+  const payload=`SF1-${mode}-${body}`;
+  return `${payload}-${checksum4(payload)}`;
 }
 async function decodeRevivalSpell(spell){
-  const clean=String(spell||'').trim();
-  const m=clean.match(/^(SF1-([zr])-[A-Za-z0-9_-]+)-([A-Z0-9]{4})$/);
-  if(!m)return null;
-  const prefix=m[1],mode=m[2],body=m[1].slice(5),sum=m[3];
-  if(checksum4(prefix)!==sum)return{error:'チェックサム不一致（呪文の入力ミスまたは破損）'};
-  const bytes=await decompressBytes(mode,b64UrlToBytes(body));
-  const data=JSON.parse(new TextDecoder().decode(bytes));
-  const restored=restoreCompactSave(data);
-  if(!restored)return{error:'データ形式が不正です'};
-  return restored;
+  const clean=String(spell||'').replace(/[\s\u200B-\u200D\uFEFF]/g,'').trim();
+  const m=clean.match(/^(SF1-([zr])-([A-Za-z0-9_-]+))-([A-Za-z0-9]{4})$/i);
+  if(!m)return{error:'呪文の形式が不正です（SF1-z-...-XXXX の形式で貼り付けてください）'};
+  const payload=m[1],mode=m[2].toLowerCase(),body=m[3],sum=m[4].toUpperCase();
+  if(checksum4(payload)!==sum)return{error:'チェックサム不一致（末尾まで欠けずにコピーされているか確認してください）'};
+  try{
+    const bytes=await decompressBytes(mode,b64UrlToBytes(body));
+    const data=JSON.parse(new TextDecoder().decode(bytes));
+    const restored=restoreCompactSave(data);
+    if(!restored)return{error:'データ形式が不正です'};
+    return restored;
+  }catch{
+    return{error:'呪文の復元に失敗しました（ブラウザの解凍非対応または破損）'};
+  }
 }
 
 let currentUser=ensureAccount(),currentAccount=normalizeAccount(loadAccounts()[currentUser]),activeSlot=currentAccount.activeSlot,deck=cloneDeck(currentAccount.slots[activeSlot].deck);
