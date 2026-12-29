@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.57-short-spell-fix
-  Updated: 2026-12-29
+  Version: v0.9.58-integrated-ai-patch
+  Updated: 2026-12-30
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.57)</title>
+<title>星界戦線 5対5 (v0.9.58)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -118,7 +118,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 .hist-head h2,.gacha-head h2,.acct-head h2{margin:0;font-size:17px}.exp-head h2{margin:0;font-size:14px}
 .acct-card{background:var(--panel);border-radius:8px;padding:10px;margin-bottom:10px;font-size:12px;display:flex;flex-direction:column;gap:8px;border:1px solid rgba(128,128,128,.2)}
 .modal-field{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700}
-.modal-field textarea{min-height:84px;resize:vertical;font-family:system-ui,sans-serif;font-size:12px;line-height:1.45;word-break:break-all}
+.modal-field textarea{min-height:84px;resize:vertical;font-family:system-ui,sans-serif;font-size:12px;line-height:1.45;word-break:break-all;user-select:text;-webkit-user-select:text}
 .modal-actions{display:flex;flex-wrap:wrap;gap:6px}
 .acct-status{font-size:11px;font-weight:700;padding:6px 8px;border-radius:6px;background:rgba(22,163,74,.14);color:var(--ok)}
 .acct-status.err{background:rgba(220,38,38,.14);color:#dc2626}
@@ -180,7 +180,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">短縮復活の呪文（SF3-...）で進捗を引き継ぎ。全50ステージ（1-1〜5-10）。防衛は効果範囲内の拠点・戦艦が攻撃されると攻撃元MSへターゲットを向けます。</p></details>
+  <details><summary>遊び方</summary><p id="msg">6種類のAUTO戦術・防衛先制迎撃・SF3-r-/SF4.引き継ぎを統合。全50ステージ（1-1〜5-10）。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -215,13 +215,16 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
       </div>
     </div>
     <div class="acct-card">
-      <b>復活の呪文（短縮引き継ぎ）</b>
+      <b>復活の呪文（SF3-r- / SF4. 暗号化対応）</b>
       <div class="modal-actions">
         <button type="button" id="acct-export">呪文を生成</button>
         <button type="button" class="sub" id="acct-import">呪文から復活</button>
       </div>
-      <label class="modal-field">復活の呪文（SF3-...）
-        <textarea id="acct-json" placeholder="ここに短縮された復活の呪文が生成されます。別端末では貼り付けて「呪文から復活」を押してください。"></textarea>
+      <label class="modal-field">合言葉（入れると暗号化。8文字以上）
+        <input id="spell-pass" type="password" autocomplete="off" placeholder="空欄なら平文SF3-r-">
+      </label>
+      <label class="modal-field">引き継ぎコード（SF3-r- または SF4.）
+        <textarea id="acct-json" placeholder="引き継ぎコード(SF3-r- または SF4.)"></textarea>
       </label>
     </div>
     <div id="acct-status" class="acct-status" style="display:none"></div>
@@ -257,8 +260,8 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.57-short-spell-fix';
-const APP_UPDATED = '2026-12-29';
+const APP_VERSION = 'v0.9.58-integrated-ai-patch';
+const APP_UPDATED = '2026-12-30';
 
 window.addEventListener('error',e=>{
   const el=document.getElementById('boot-err');
@@ -386,24 +389,7 @@ function ensureAccount(){
   return cur;
 }
 
-// 1+2+3: 差分パック + deflate-raw圧縮（400msタイムアウト付き） + 1024字固定辞書（SF3-...）
-const SPELL_DICT=(
-  '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'+
-  'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん'+
-  'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン'+
-  '日月火水木金土空海星宙戦艦機隊盾剣砲光闇雷風炎氷鉄銀金白赤青紫翠皇神王龍帝天地'+
-  '黎明蒼穹紅蓮銀河軌道要塞巡洋駆逐強襲支援防衛制圧殲滅突撃哨戒艦隊司令士官機甲'+
-  '剛腕疾風閃光烈火轟雷迅雷鎮守護衛先鋒後衛遊撃偵察砲撃狙撃指揮戦術機動耐久装甲'+
-  '陽炎薄明暁闇星雲恒星惑星衛星軌道宙域境界前線後方中央右翼左翼勝利敗北奇跡祝福'+
-  '龍騎鳳凰麒麟玄武白虎朱雀獅子狼鷹鷲隼鯨鮫龍蛇鳳鶴剣槍弓盾砲弾雷刃翼魂心'+
-  '壱弐参肆伍陸漆捌玖拾百千万億兆京陽陰明暗静動疾緩堅柔鋭鈍高深広狭遠近初終'+
-  '春夏秋冬朝昼夕夜暁宵夢幻希望誓絆誇栄誉勇気忠義誠実冷静情熱剛毅優雅華麗荘厳'+
-  '紅桃橙黄緑碧藍紫菫茜瑠璃翡翠琥珀瑪瑙真珠珊瑚白銀黄金黒曜鋼鉄錫鉛銅亜鉛鉄鉱'+
-  '東魚雲雨雪霧嵐霞虹彩輝耀閃影響音詩歌舞奏祈願導拓創築守救討伐征覇凱旋'
-);
-const SPELL_CHUNK_BITS=10;
-const SPELL_DICT_1024=SPELL_DICT.slice(0,1024);
-
+const enc=new TextEncoder(),dec=new TextDecoder();
 function spellChecksum4(str){
   let h=0x811c9dc5;
   for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}
@@ -424,52 +410,6 @@ function b64UrlToBytes(s){
   for(let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i);
   return out;
 }
-function bytesToDict(bytes){
-  let acc=0,bits=0,out='';
-  for(let i=0;i<bytes.length;i++){
-    acc=(acc<<8)|bytes[i];bits+=8;
-    while(bits>=SPELL_CHUNK_BITS){bits-=SPELL_CHUNK_BITS;out+=SPELL_DICT_1024[(acc>>bits)&1023]}
-  }
-  if(bits>0) out+=SPELL_DICT_1024[(acc<<(SPELL_CHUNK_BITS-bits))&1023];
-  return out;
-}
-function dictToBytes(str,byteLen){
-  const out=[];let acc=0,bits=0;
-  for(let i=0;i<str.length;i++){
-    const idx=SPELL_DICT_1024.indexOf(str[i]);
-    if(idx<0) return null;
-    acc=(acc<<SPELL_CHUNK_BITS)|idx;bits+=SPELL_CHUNK_BITS;
-    while(bits>=8 && out.length<byteLen){bits-=8;out.push((acc>>bits)&255)}
-  }
-  return new Uint8Array(out);
-}
-async function compressDeflateRaw(bytes){
-  if(typeof CompressionStream!=='function') return null;
-  try{
-    const cs=new CompressionStream('deflate-raw');
-    const w=cs.writable.getWriter();
-    const run=(async()=>{
-      await w.write(bytes);
-      await w.close();
-      const buf=await new Response(cs.readable).arrayBuffer();
-      return new Uint8Array(buf);
-    })();
-    const timeout=new Promise(resolve=>setTimeout(()=>resolve(null),400));
-    return await Promise.race([run,timeout]);
-  }catch{
-    return null;
-  }
-}
-async function decompressDeflateRaw(bytes){
-  if(typeof DecompressionStream==='function'){
-    const ds=new DecompressionStream('deflate-raw');
-    const w=ds.writable.getWriter();
-    await w.write(bytes);await w.close();
-    const buf=await new Response(ds.readable).arrayBuffer();
-    return new Uint8Array(buf);
-  }
-  throw new Error('no_decompress');
-}
 function buildSparseSave(username,acc){
   const msDelta={};
   for(let i=0;i<MS.length;i++){
@@ -482,18 +422,9 @@ function buildSparseSave(username,acc){
     if(lv!==1||exp!==0) plDelta[i]=[lv,exp];
   }
   return{
-    u:username,
-    p:acc.pin||'',
-    l:acc.playerLv,
-    e:Math.round(acc.playerExp),
-    c:acc.storyCleared,
-    g:acc.gold,
-    s:acc.silver,
-    as:acc.activeSlot,
-    sl:acc.slots.map(x=>[x.name,x.deck]),
-    o:acc.msOwned,
-    m:msDelta,
-    pl:plDelta
+    u:username,p:acc.pin||'',l:acc.playerLv,e:Math.round(acc.playerExp),
+    c:acc.storyCleared,g:acc.gold,s:acc.silver,as:acc.activeSlot,
+    sl:acc.slots.map(x=>[x.name,x.deck]),o:acc.msOwned,m:msDelta,pl:plDelta
   };
 }
 function restoreSparseSave(data){
@@ -525,45 +456,19 @@ function restoreSparseSave(data){
   });
   return{uname,acc};
 }
-async function encodeRevivalSpell(username,acc){
-  const raw=new TextEncoder().encode(JSON.stringify(buildSparseSave(username,acc)));
-  const comp=await compressDeflateRaw(raw);
-  if(comp && comp.length>0 && comp.length<raw.length){
-    const lenHex=comp.length.toString(36).padStart(3,'0');
-    const body=bytesToDict(comp);
-    if(body){
-      const payload=`SF3-z-${lenHex}-${body}`;
-      return `${payload}-${spellChecksum4(payload)}`;
-    }
-  }
-  const body=bytesToB64Url(raw);
-  const payload=`SF3-r-${body}`;
-  return `${payload}-${spellChecksum4(payload)}`;
+async function encodeRevivalSpell(name,acc){
+  const body='SF3-r-'+bytesToB64Url(enc.encode(JSON.stringify(buildSparseSave(name,acc))));
+  return body+'-'+spellChecksum4(body);
 }
 async function decodeRevivalSpell(spell){
   const clean=String(spell||'').replace(/[\s\u200B-\u200D\uFEFF]/g,'').trim();
-  const m3z=clean.match(/^(SF3-z-([0-9a-z]+)-(.+))-([A-Z0-9]{4})$/i);
-  if(m3z){
-    const payload=m3z[1],byteLen=parseInt(m3z[2],36),body=m3z[3],sum=m3z[4].toUpperCase();
-    if(spellChecksum4(payload)!==sum)return{error:'チェックサム不一致（末尾まで欠けずにコピーしてください）'};
-    try{
-      const packed=dictToBytes(body,byteLen);
-      const raw=await decompressDeflateRaw(packed);
-      const data=JSON.parse(new TextDecoder().decode(raw));
-      const restored=restoreSparseSave(data);
-      return restored||{error:'データ形式が不正です'};
-    }catch{
-      return{error:'呪文の解凍／復元に失敗しました'};
-    }
-  }
   const m3r=clean.match(/^(SF3-r-([A-Za-z0-9_-]+))-([A-Z0-9]{4})$/i);
   if(m3r){
     const payload=m3r[1],body=m3r[2],sum=m3r[3].toUpperCase();
     if(spellChecksum4(payload)!==sum)return{error:'チェックサム不一致'};
     try{
-      const data=JSON.parse(new TextDecoder().decode(b64UrlToBytes(body)));
-      const restored=restoreSparseSave(data);
-      return restored||{error:'データ形式が不正です'};
+      const data=JSON.parse(dec.decode(b64UrlToBytes(body)));
+      return restoreSparseSave(data)||{error:'データ形式が不正です'};
     }catch{return{error:'呪文の復元に失敗しました'}}
   }
   const m1=clean.match(/^(SF1-r-([A-Za-z0-9_-]+))-([A-Za-z0-9]{4})$/i);
@@ -571,12 +476,26 @@ async function decodeRevivalSpell(spell){
     const payload=m1[1],body=m1[2],sum=m1[3].toUpperCase();
     if(spellChecksum4(payload)!==sum)return{error:'旧呪文チェックサム不一致'};
     try{
-      const data=JSON.parse(new TextDecoder().decode(b64UrlToBytes(body)));
-      const restored=restoreSparseSave(data);
-      return restored||{error:'データ形式が不正です'};
+      const data=JSON.parse(dec.decode(b64UrlToBytes(body)));
+      return restoreSparseSave(data)||{error:'データ形式が不正です'};
     }catch{return{error:'旧呪文の復元に失敗しました'}}
   }
-  return{error:'呪文の形式が不正です（SF3-... を貼り付けてください）'};
+  return{error:'呪文の形式が不正です（SF3-r- または SF4. を貼り付けてください）'};
+}
+async function aesKey(pass,salt){
+  if(!crypto.subtle)throw new Error('この開き方では暗号化が使えません(https で開いてください)');
+  const k=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function seal(text,pass){
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aesKey(pass,salt),enc.encode(text)));
+  const all=new Uint8Array(28+c.length);all.set(salt);all.set(iv,16);all.set(c,28);
+  return 'SF4.'+bytesToB64Url(all);
+}
+async function openSpell(code,pass){
+  const a=b64UrlToBytes(code.slice(4));
+  return dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(16,28)},await aesKey(pass,a.slice(0,16)),a.slice(28)));
 }
 
 let currentUser=ensureAccount(),currentAccount=normalizeAccount(loadAccounts()[currentUser]),activeSlot=currentAccount.activeSlot,deck=cloneDeck(currentAccount.slots[activeSlot].deck);
@@ -587,7 +506,6 @@ function setAcctStatus(msg,isErr=false){
   const el=$('acct-status');if(!el)return;
   el.style.display='block';el.textContent=msg;el.classList.toggle('err',!!isErr);
 }
-
 function syncAutoBtn(){
   const btn=$('auto-btn');if(!btn)return;
   btn.classList.remove('mode-1','mode-2');
@@ -604,6 +522,7 @@ const encodeAttr=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').repla
 const escapeHtml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
 function getRandomBaseLv(acc){return Math.max(1,Math.min(MAX_LV,acc?.storyCleared||0))}
+const tacticKey=()=>'sf5_tactic_'+currentUser+'_'+activeSlot;
 
 function renderAccountModalInfo(){
   const acc=normalizeAccount(loadAccounts()[currentUser]);
@@ -654,26 +573,31 @@ $('pin-update-btn').onclick=()=>{
   setAcctStatus(rawPin?'PINを更新しました。':'PINを解除しました。');
 };
 $('acct-export').onclick=async()=>{
-  const btn=$('acct-export');
-  btn.disabled=true;
-  setAcctStatus('呪文を生成中…');
+  const ta=$('acct-json');
   try{
-    const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
-    const spell=await encodeRevivalSpell(currentUser,acc);
-    $('acct-json').value=spell;
-    setAcctStatus(`復活の呪文を生成しました（${spell.length}文字）。`);
-  }catch(err){
-    setAcctStatus('呪文の生成に失敗しました: '+(err&&err.message?err.message:err),true);
-  }finally{
-    btn.disabled=false;
-  }
+    const pass=$('spell-pass').value;
+    if(pass&&pass.length<8)return setAcctStatus('合言葉は8文字以上にしてください。',true);
+    let code=await encodeRevivalSpell(currentUser,normalizeAccount(loadAccounts()[currentUser]));
+    if(pass)code=await seal(code,pass);
+    ta.value=code;ta.select();
+    let copied=false;try{await navigator.clipboard.writeText(code);copied=true}catch{}
+    setAcctStatus((copied?'生成してコピーしました':'生成しました。全選択してコピーしてください')+'('+code.length+'文字)');
+  }catch(e){setAcctStatus('生成に失敗: '+(e&&e.message?e.message:e),true)}
 };
 $('acct-import').onclick=async()=>{
-  const res=await decodeRevivalSpell($('acct-json').value);
-  if(!res||res.error){setAcctStatus(res?.error||'呪文の形式が不正です。',true);return}
+  const ta=$('acct-json');
+  let code=ta.value.replace(/\s/g,'');
+  if(code.startsWith('SF4.')){
+    if(!$('spell-pass').value)return setAcctStatus('合言葉を入力してください。',true);
+    try{code=await openSpell(code,$('spell-pass').value)}catch{return setAcctStatus('合言葉が違うか、コードが欠けています。',true)}
+  }
+  const res=await decodeRevivalSpell(code);
+  if(!res||res.error)return setAcctStatus(res?.error||'コードの形式が不正です。',true);
   const accts=loadAccounts();
-  accts[res.uname]=res.acc;saveAccounts(accts);currentUser=res.uname;syncAccountState();pick=0;editor();
-  setAcctStatus(`「${res.uname}」を復活しました。`);
+  if(accts[res.uname]&&!confirm('「'+res.uname+'」を上書きしますか？'))return;
+  accts[res.uname]=res.acc;saveAccounts(accts);
+  if(!loadAccounts()[res.uname])return setAcctStatus('この端末・開き方ではデータを保存できません。',true);
+  currentUser=res.uname;syncAccountState();pick=0;editor();setAcctStatus('「'+res.uname+'」を復活しました。');
 };
 
 function scaleTo2x(base,lv,maxLv,cap){const t=Math.max(0,Math.min(1,(lv-1)/Math.max(1,maxLv-1)));return Math.min(cap,Math.round(base*(1+t)))}
@@ -719,10 +643,59 @@ function buildEnemyDeck(){
 let TYPES,R,C;
 function setup(){const enemyDeck=buildEnemyDeck();lastEnemyDeck=cloneDeck(enemyDeck);const metaUnits=lastEnemyMeta.units||[];TYPES=deck.map(d=>stats(d,true)).concat(enemyDeck.map((d,i)=>stats(d,false,metaUnits[i])));C=deck.concat(enemyDeck).map(price);R=deck.concat(enemyDeck).map(x=>PL[x[1]][1])}
 
-let pick=0;
+const FRONT=275,MID=340,BACK=440;
+function tacticInfo(t){
+  const mineU=U.filter(u=>u.team===t),wait=mineU.filter(u=>u.down===-1),foe=U.filter(u=>u.team!==t&&!u.down);
+  const post=(tm,l)=>P.find(p=>p.team===tm&&+(p.x>180)===l)?.hp ?? 0;
+  const cnt=(l,role)=>foe.filter(v=>v.lane===l&&(!role||R[v.t]===role)).length;
+  const invade=l=>foe.filter(v=>v.lane===l&&(t?v.y<260:v.y>260)).length;
+  return{wait,foe,post,cnt,invade,field:mineU.filter(u=>!u.down)};
+}
+function tacticGo(u,lane,depth){
+  const t=u.team,x=(lane?265:95)+(Math.random()-.5)*36,b=P.find(p=>p.team!==t&&p.hp<=0&&+(p.x>180)===lane);
+  if(b&&R[u.t]==='制圧')return deploy(u,{x:b.x,y:b.y+(t?25:-25)});
+  return deploy(u,{x,y:t?520-depth:depth});
+}
+const byCost=(a,b)=>C[a.t]-C[b.t];
+const rush=depth=>(t,I)=>{for(const u of I.wait.sort(byCost))tacticGo(u,u.i%2,R[u.t]==='防衛'?400:depth)};
+const TACTICS={
+  '後方速攻':rush(BACK),
+  '前線速攻':rush(FRONT),
+  '迎撃速攻':(t,I)=>{const th=I.invade(1)>I.invade(0)?1:0,k=u=>R[u.t]==='殲滅'?0:1;
+    for(const u of I.wait.sort((a,b)=>k(a)-k(b)||byCost(a,b))){
+      if(R[u.t]==='殲滅'&&I.invade(th))tacticGo(u,th,400);else tacticGo(u,u.i%2,R[u.t]==='防衛'?400:BACK)}},
+  '防衛反撃':(t,I)=>{const th=I.invade(1)>I.invade(0)?1:0,of=r=>I.wait.filter(u=>R[u.t]===r);
+    const d=of('防衛')[0];if(d)tacticGo(d,th,400);
+    for(const u of of('殲滅'))if(I.invade(0)+I.invade(1)>0||cost[t]>=14)tacticGo(u,th,400);
+    for(const u of of('制圧'))if(cost[t]>=16||time<45||I.foe.length<=1)tacticGo(u,I.cnt(0)<=I.cnt(1)?0:1,FRONT)},
+  '制圧集中':(t,I)=>{const a=I.post(1-t,0),b=I.post(1-t,1);
+    const l=a>0&&b>0?(a+I.cnt(0)*100<=b+I.cnt(1)*100?0:1):a>0?0:b>0?1:(I.cnt(0)<=I.cnt(1)?0:1);
+    const s=I.wait.filter(u=>R[u.t]==='制圧');for(const u of s)tacticGo(u,l,FRONT);
+    if(!s.length||cost[t]>12)for(const u of I.wait.filter(u=>R[u.t]!=='制圧').sort(byCost))tacticGo(u,R[u.t]==='殲滅'?l:1-l,R[u.t]==='防衛'?400:MID)},
+  '相手に対応':(t,I)=>{if(!I.foe.length&&cost[t]<18)return;
+    const th=I.invade(0)>=I.invade(1)?0:1,has=r=>I.wait.find(u=>R[u.t]===r);let u,l,depth=MID;
+    if(I.invade(th)&&(u=has('殲滅')||has('防衛'))){l=th;depth=R[u.t]==='防衛'?400:MID}
+    else{const dl=[0,1].find(x=>I.cnt(x,'防衛'));
+      if(dl!==undefined&&(u=has('殲滅'))){l=dl;depth=FRONT}
+      else if(u=has('制圧')){l=I.cnt(0)<=I.cnt(1)?0:1;depth=FRONT}
+      else if(cost[t]>=18&&(u=I.wait[0]))l=Math.random()*2|0}
+    if(u)tacticGo(u,l,depth)}
+};
+const TACTIC_NAMES=Object.keys(TACTICS);
+function myTactic(){let v;try{v=localStorage.getItem(tacticKey())}catch{}return TACTICS[v]?v:'迎撃速攻'}
+
+let pick=0,tacticBox=null;
+function ensureTacticBox(){
+  if(tacticBox)return;
+  tacticBox=document.createElement('div');
+  tacticBox.className='mode-box';
+  tacticBox.innerHTML='<b>AUTO時の戦術</b><select id="tactic" aria-label="AUTO時の戦術" style="flex:1">'+TACTIC_NAMES.map(n=>'<option>'+n+'</option>').join('')+'</select><span class="lv-sub">対戦相手の戦術は毎回ランダム</span>';
+  $('deck').before(tacticBox);
+  $('tactic').onchange=e=>{try{localStorage.setItem(tacticKey(),e.target.value)}catch{}};
+}
 function editor(){
   try{
-    $('err').textContent='';renderAccountAndSlots();
+    $('err').textContent='';renderAccountAndSlots();ensureTacticBox();
     const box=$('deck'),roleCol={'殲滅':'var(--c1)','制圧':'var(--c2)','防衛':'var(--c3)'},ownedSet=new Set(currentAccount.msOwned||[]);
     const msOpts=(sel)=>MS.map((x,n)=>{if(x[9]==='BOSS_LL'&&!ownedSet.has(n))return'';const info=currentAccount.msMat?.[n]||{mat:0,tune:MIN_TUNE};const own=ownedSet.has(n);return'<option value="'+n+'"'+(n===sel?' selected':'')+(own?'':' disabled')+'>['+(x[10]||'C')+'] '+x[0]+' ['+(x[9]||'M')+'] [Lv.'+Math.max(MIN_TUNE,info.tune)+']'+(own?'':' (未所持)')+'</option>'}).join('');
     const plOpts=(sel)=>PL.map((x,n)=>{const lv=currentAccount.plProg?.[n]?.lv||1;return'<option value="'+n+'"'+(n===sel?' selected':'')+'>'+x[1]+'・'+x[0]+' (Lv.'+lv+')</option>'}).join('');
@@ -778,6 +751,7 @@ function editor(){
 
     box.innerHTML=tabs+sheet;
     $('total').textContent='総コスト '+deck.reduce((n,x)=>n+price(x),0);
+    if($('tactic'))$('tactic').value=myTactic();
   }catch(e){$('err').textContent='編成描画エラー: '+(e&&e.message?e.message:e)}
 }
 
@@ -876,7 +850,7 @@ function spawnExplosion(x,y,scale=1,team=0){const sparks=[],count=Math.round(12*
 function triggerShake(mag,dur){shakeMag=Math.max(shakeMag||0,mag);shakeTime=Math.max(shakeTime||0,dur)}
 const cardAnimTimers=new WeakMap();
 function triggerCardMotion(btn,mode){if(!btn)return;const clsList=['flick-left','flick-right','flick-down','flick-deny'];btn.classList.remove(...clsList);void btn.offsetWidth;btn.classList.add(mode==='left'?'flick-left':mode==='right'?'flick-right':mode==='down'?'flick-down':'flick-deny');const prev=cardAnimTimers.get(btn);if(prev)clearTimeout(prev);cardAnimTimers.set(btn,setTimeout(()=>btn.classList.remove(...clsList),220))}
-function unit(t,team,i){const x=50+i*65,y=team?70:450;return{t,team,i,x,y,tx:x,ty:y,hp:TYPES[t][2],sp:0,down:-1,cool:0,lane:i===2?(Math.random()<.5?0:1):+(i>2),lock:null,aggro:false,moveLane:false,launch:null,summonUsed:false,sw:999}}
+function unit(t,team,i){const x=50+i*65,y=team?70:450;return{t,team,i,x,y,tx:x,ty:y,hp:TYPES[t][2],sp:0,down:-1,cool:0,lane:i===2?(Math.random()<.5?0:1):+(i>2),lock:null,aggro:false,moveLane:false,launch:null,summonUsed:false,sw:999,sw2:999}}
 function start(){setup();cost=[10,10];U=[];P=[0,1].flatMap(team=>[65,295].map(x=>({x,y:team?135:385,team,hp:300,cool:0,broken:false})));for(let i=0;i<5;i++)U.push(unit(i,0,i),unit(i+5,1,i));bases=[1000,1000];baseCool=[0,0];shipDestroyed=[false,false];time=100;held=false;gauge=[0,0];sel=-1;fx=[];explosions=[];shakeTime=0;shakeMag=0;think=0;healTick=0;autoMode=0;over=false;ending=false;endTimer=0;slowMo=1;recorded=false;$('exp-modal').classList.remove('open');$('ov').style.display='none';syncAutoBtn();last=performance.now();cards();requestAnimationFrame(loop)}
 const mine=i=>U.find(u=>!u.team&&u.i===i),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const band=a=>a.y>100&&a.y<420,sees=(a,b)=>!(band(a)&&band(b)&&(a.x<180)!==(b.x<180));
@@ -937,24 +911,21 @@ const canHit=u=>{const t=targets(u);return t.f.length>0||t.p.length>0||t.m};
 function special(team,u){if(over||ending||gauge[team]<2||u.down||u.launch||!canHit(u))return;const{f,p,m,by}=targets(u),pow=TYPES[u.t][7],line=(x,y)=>fx.push({a:u,x,y,l:.5,w:6,team});gauge[team]-=2;f.forEach(v=>{hurt(v,pow*adv(u,v),u);line(v.x,v.y)});p.forEach(b=>{b.hp=Math.max(0,b.hp-Math.round(pow*BASE_DMG_SCALE*guard(b.team,b)*siegeAdv(u)));notifyDefendersOnBaseHit(b.team,b,u);checkPostBreak(b);line(b.x,b.y)});if(m){const mPos={x:180,y:by};bases[1-team]=Math.max(0,bases[1-team]-Math.round(pow*BASE_DMG_SCALE*guard(1-team,mPos)*siegeAdv(u)));notifyDefendersOnBaseHit(1-team,mPos,u);line(u.x,by)}triggerShipBreaks()}
 function validLock(u){const v=u.lock;if(!v||v.down||v.launch||v.team===u.team)return false;if(R[u.t]==='防衛')return u.aggro||withinDefenseLeash(u,v);if(u.aggro)return true;return canScanArea(u,v)}
 
-function autoPlayerAi(){
-  const waiting=U.filter(u=>!u.team&&u.down===-1).sort((a,b)=>C[a.t]-C[b.t]);
-  for(const u of waiting){
-    if(cost[0]<C[u.t])break;
-    const lane=u.i%2,brokenEn=P.filter(b=>b.team===1&&b.hp<=0);
-    let targetPos;
-    if(R[u.t]==='防衛'){const ownPost=P.find(b=>b.team===0&&b.hp>0&&+(b.x>180)===lane);targetPos=ownPost?{x:ownPost.x,y:ownPost.y-22}:{x:lane?290:70,y:455}}
-    else if(brokenEn.length&&Math.random()<.5){const b=brokenEn[Math.floor(Math.random()*brokenEn.length)];targetPos={x:b.x+(Math.random()-.5)*40,y:Math.max(40,b.y-25)}}
-    else{targetPos={x:(lane?265:95)+(Math.random()-.5)*36,y:310+Math.random()*120}}
-    if(deploy(u,targetPos))sel=-1;
+function moveDefenders(t){
+  for(const u of U){
+    if(u.team!==t||u.down||u.launch||R[u.t]!=='防衛')continue;
+    u.sw=-999;
+    if(time>(u.sw2??999))continue;
+    const l2=1-u.lane,n=l=>U.filter(v=>v.team!==t&&!v.down&&!v.launch&&(t?v.y<260:v.y>260)&&+(v.x>180)===l).length;
+    if(cost[t]<3||n(l2)<=n(u.lane))continue;
+    const hunter=tm=>U.some(v=>v.team===tm&&!v.down&&!v.launch&&R[v.t]==='殲滅'&&+(v.x>180)===l2);
+    if(hunter(1-t)&&!hunter(t)){const k=U.find(v=>v.team===t&&v.down===-1&&R[v.t]==='殲滅');if(k)tacticGo(k,l2,400);continue}
+    cost[t]-=3;u.lane=l2;u.lock=null;u.aggro=false;u.moveLane=true;u.sw2=time-8;
   }
-  U.filter(u=>!u.team&&!u.down&&!u.launch).forEach(u=>{
-    special(0,u);
-    if(R[u.t]==='防衛'&&!(time>u.sw)){const cnt=l=>U.filter(v=>v.team===1&&!v.down&&!v.launch&&v.y>260&&+(v.x>180)===l).length;if(cost[0]>=3&&cnt(1-u.lane)>cnt(u.lane)){cost[0]-=3;u.lane=1-u.lane;u.lock=null;u.aggro=false;u.moveLane=true;u.sw=time-8}}
-  });
 }
 
-function ai(){
+let lastMatch=null,cpu=TACTIC_NAMES[0];
+function baseAi(){
   const w=U.filter(u=>u.team&&u.down===-1);if(w.length)deploy(w[Math.random()*w.length|0]);
   U.filter(u=>!u.down&&!u.launch).forEach(u=>{
     const T=TYPES[u.t],t=u.team,r=mainRange(u);if(t)special(t,u);
@@ -968,6 +939,21 @@ function ai(){
     u.tx=to.x;u.ty=to.y;
   });
 }
+function ai(){
+  if(U!==lastMatch){lastMatch=U;cpu=TACTIC_NAMES[Math.random()*TACTIC_NAMES.length|0];tip='敵AI: '+cpu;tipEnd=performance.now()+4000}
+  moveDefenders(1);
+  const heldU=U.filter(u=>u.team&&u.down===-1);heldU.forEach(u=>u.down=-2);
+  baseAi();
+  heldU.forEach(u=>u.down=-1);
+  TACTICS[cpu](1,tacticInfo(1));
+}
+function autoPlayerAi(){
+  moveDefenders(0);
+  TACTICS[myTactic()](0,tacticInfo(0));
+  sel=-1;
+  U.filter(u=>!u.team&&!u.down&&!u.launch).forEach(u=>special(0,u));
+}
+
 function beginEndSequence(reason){if(ending||over)return;ending=true;sel=-1;if(reason==='ship'){slowMo=.48;endTimer=.95;triggerShipBreaks()}else{slowMo=.65;endTimer=.35}}
 
 function step(dt){
