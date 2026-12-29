@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.56-short-spell
+  Version: v0.9.57-short-spell-fix
   Updated: 2026-12-29
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.56)</title>
+<title>星界戦線 5対5 (v0.9.57)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -257,7 +257,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.56-short-spell';
+const APP_VERSION = 'v0.9.57-short-spell-fix';
 const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
@@ -386,7 +386,7 @@ function ensureAccount(){
   return cur;
 }
 
-// 1+2+3: 差分パック + deflate-raw圧縮 + 1024字固定辞書（SF3-...）
+// 1+2+3: 差分パック + deflate-raw圧縮（400msタイムアウト付き） + 1024字固定辞書（SF3-...）
 const SPELL_DICT=(
   '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'+
   'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん'+
@@ -401,7 +401,7 @@ const SPELL_DICT=(
   '紅桃橙黄緑碧藍紫菫茜瑠璃翡翠琥珀瑪瑙真珠珊瑚白銀黄金黒曜鋼鉄錫鉛銅亜鉛鉄鉱'+
   '東魚雲雨雪霧嵐霞虹彩輝耀閃影響音詩歌舞奏祈願導拓創築守救討伐征覇凱旋'
 );
-const SPELL_CHUNK_BITS=10; // 2^10 = 1024文字（DICT先頭1024文字を使用）
+const SPELL_CHUNK_BITS=10;
 const SPELL_DICT_1024=SPELL_DICT.slice(0,1024);
 
 function spellChecksum4(str){
@@ -444,16 +444,21 @@ function dictToBytes(str,byteLen){
   return new Uint8Array(out);
 }
 async function compressDeflateRaw(bytes){
-  if(typeof CompressionStream==='function'){
-    try{
-      const cs=new CompressionStream('deflate-raw');
-      const w=cs.writable.getWriter();
-      await w.write(bytes);await w.close();
+  if(typeof CompressionStream!=='function') return null;
+  try{
+    const cs=new CompressionStream('deflate-raw');
+    const w=cs.writable.getWriter();
+    const run=(async()=>{
+      await w.write(bytes);
+      await w.close();
       const buf=await new Response(cs.readable).arrayBuffer();
       return new Uint8Array(buf);
-    }catch{}
+    })();
+    const timeout=new Promise(resolve=>setTimeout(()=>resolve(null),400));
+    return await Promise.race([run,timeout]);
+  }catch{
+    return null;
   }
-  return null;
 }
 async function decompressDeflateRaw(bytes){
   if(typeof DecompressionStream==='function'){
@@ -523,11 +528,13 @@ function restoreSparseSave(data){
 async function encodeRevivalSpell(username,acc){
   const raw=new TextEncoder().encode(JSON.stringify(buildSparseSave(username,acc)));
   const comp=await compressDeflateRaw(raw);
-  if(comp){
+  if(comp && comp.length>0 && comp.length<raw.length){
     const lenHex=comp.length.toString(36).padStart(3,'0');
     const body=bytesToDict(comp);
-    const payload=`SF3-z-${lenHex}-${body}`;
-    return `${payload}-${spellChecksum4(payload)}`;
+    if(body){
+      const payload=`SF3-z-${lenHex}-${body}`;
+      return `${payload}-${spellChecksum4(payload)}`;
+    }
   }
   const body=bytesToB64Url(raw);
   const payload=`SF3-r-${body}`;
@@ -647,6 +654,8 @@ $('pin-update-btn').onclick=()=>{
   setAcctStatus(rawPin?'PINを更新しました。':'PINを解除しました。');
 };
 $('acct-export').onclick=async()=>{
+  const btn=$('acct-export');
+  btn.disabled=true;
   setAcctStatus('呪文を生成中…');
   try{
     const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
@@ -655,6 +664,8 @@ $('acct-export').onclick=async()=>{
     setAcctStatus(`復活の呪文を生成しました（${spell.length}文字）。`);
   }catch(err){
     setAcctStatus('呪文の生成に失敗しました: '+(err&&err.message?err.message:err),true);
+  }finally{
+    btn.disabled=false;
   }
 };
 $('acct-import').onclick=async()=>{
