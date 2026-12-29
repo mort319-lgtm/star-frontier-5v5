@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.51-guard-retaliation
+  Version: v0.9.52-account-reg
   Updated: 2026-12-29
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.51)</title>
+<title>星界戦線 5対5 (v0.9.52)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -65,11 +65,12 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
 .acct,.slot-bar,.lv-box,.mode-box{background:var(--panel);border-radius:8px;padding:7px 8px;margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;border:1px solid rgba(128,128,128,.16)}
 .lv-box{justify-content:space-between;font-weight:700}.lv-sub{font-size:11px;opacity:.85;font-weight:600}
 .money-pills{display:flex;gap:5px;flex-wrap:wrap}.gold-pill{padding:2px 8px;border-radius:999px;background:rgba(168,90,0,.15);color:var(--hot);font-weight:800;font-size:11px}.silver-pill{padding:2px 8px;border-radius:999px;background:rgba(100,116,139,.18);color:var(--silver);font-weight:800;font-size:11px}
-.acct select,.acct input,.slot-bar input,.mode-box select{padding:5px 7px;border-radius:5px;border:1px solid rgba(128,128,128,.45);background:var(--bg);color:var(--ink);font-size:12px}
-.acct input{flex:1;min-width:110px}.slot-bar input{flex:1;min-width:95px}
-.acct button,.slot-bar button{padding:5px 9px;border-radius:5px;border:1px solid var(--me);background:var(--bg);color:var(--me);font-weight:700;font-size:12px;cursor:pointer}
+.acct select,.acct input,.slot-bar input,.mode-box select,.modal-field input,.modal-field textarea{padding:6px 8px;border-radius:5px;border:1px solid rgba(128,128,128,.45);background:var(--bg);color:var(--ink);font-size:12px}
+.acct select{flex:1;min-width:120px}.slot-bar input{flex:1;min-width:95px}
+.acct button,.slot-bar button,.modal-actions button{padding:5px 9px;border-radius:5px;border:1px solid var(--me);background:var(--bg);color:var(--me);font-weight:700;font-size:12px;cursor:pointer}
 .slot-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:100%}.slot-tabs button.active{background:var(--me);color:#fff}
-.acct button.sub,.slot-bar button.sub{border-color:rgba(128,128,128,.5);color:var(--ink)}
+.acct button.sub,.slot-bar button.sub,.modal-actions button.sub{border-color:rgba(128,128,128,.5);color:var(--ink)}
+.acct button.primary,.modal-actions button.primary{background:var(--me);color:#fff}
 .mode-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}.mode-tabs button{padding:6px;border-radius:6px;border:2px solid var(--me);background:var(--bg);color:var(--me);font-weight:800;font-size:12px;cursor:pointer}.mode-tabs button.active{background:var(--me);color:#fff}
 .meta-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:7px 0}#total{display:inline-block;border:2px solid var(--ink);border-radius:6px;padding:2px 12px;font-size:17px;background:var(--panel)}
 .meta-btns{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}.meta-btns button{padding:6px 10px;border-radius:6px;border:2px solid var(--me);background:var(--panel);color:var(--me);font-weight:700;font-size:12px;cursor:pointer}#open-gacha{border-color:var(--hot);color:var(--hot)}
@@ -90,13 +91,14 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
 .thumb img,.ab-art-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0;transition:opacity .12s}.thumb img.ok,.ab-art-box img.ok{opacity:1}
 button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;border:2px solid var(--hot);background:var(--panel);color:var(--hot);cursor:pointer;flex-shrink:0}#go{position:sticky;bottom:0;width:100%;margin:8px 0 0}#err{color:#c62828;font-size:12px;white-space:pre-wrap;margin:6px 0}
 
-#hist-modal,#exp-modal,#gacha-modal{
+#hist-modal,#exp-modal,#gacha-modal,#acct-modal{
   display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:40;
   align-items:center;justify-content:center;
   padding:calc(16px + env(safe-area-inset-top,0px)) 10px calc(22px + env(safe-area-inset-bottom,0px));
 }
-#exp-modal{z-index:50}#gacha-modal{z-index:55}#hist-modal.open,#exp-modal.open,#gacha-modal.open{display:flex}
-.hist-box,.gacha-box{
+#exp-modal{z-index:50}#gacha-modal{z-index:55}#acct-modal{z-index:60}
+#hist-modal.open,#exp-modal.open,#gacha-modal.open,#acct-modal.open{display:flex}
+.hist-box,.gacha-box,.acct-box{
   width:min(100%,440px);
   max-height:calc(100dvh - 38px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
   overflow-y:auto;-webkit-overflow-scrolling:touch;
@@ -106,14 +108,20 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 .gacha-box{border-color:var(--hot)}
 .exp-box{width:min(100%,444px);max-height:calc(100dvh - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:hidden;background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;border:2px solid var(--hot);display:flex;flex-direction:column;gap:4px}
 .exp-box.lucky{border-color:#facc15;box-shadow:0 0 24px rgba(250,204,21,.55);background:linear-gradient(180deg,#fffbeb 0%,var(--bg) 38%)}
-.hist-head,.exp-head,.gacha-head{
+.hist-head,.exp-head,.gacha-head,.acct-head{
   position:sticky;top:0;z-index:2;background:var(--bg);
   display:flex;justify-content:space-between;align-items:center;
   padding:10px 0 8px;margin-bottom:6px;border-bottom:1px solid rgba(128,128,128,.22);
 }
-.gacha-head button,.hist-head button{padding:6px 12px;border-radius:6px;border:1px solid var(--hot);background:var(--panel);color:var(--hot);font-weight:800;font-size:12px;cursor:pointer}
-.hist-head button{border-color:var(--me);color:var(--me)}
-.hist-head h2,.gacha-head h2{margin:0;font-size:17px}.exp-head h2{margin:0;font-size:14px}
+.gacha-head button,.hist-head button,.acct-head button{padding:6px 12px;border-radius:6px;border:1px solid var(--hot);background:var(--panel);color:var(--hot);font-weight:800;font-size:12px;cursor:pointer}
+.hist-head button,.acct-head button{border-color:var(--me);color:var(--me)}
+.hist-head h2,.gacha-head h2,.acct-head h2{margin:0;font-size:17px}.exp-head h2{margin:0;font-size:14px}
+.acct-card{background:var(--panel);border-radius:8px;padding:10px;margin-bottom:10px;font-size:12px;display:flex;flex-direction:column;gap:8px;border:1px solid rgba(128,128,128,.2)}
+.modal-field{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700}
+.modal-field textarea{min-height:84px;resize:vertical;font-family:ui-monospace,monospace;font-size:11px}
+.modal-actions{display:flex;flex-wrap:wrap;gap:6px}
+.acct-status{font-size:11px;font-weight:700;padding:6px 8px;border-radius:6px;background:rgba(22,163,74,.14);color:var(--ok)}
+.acct-status.err{background:rgba(220,38,38,.14);color:#dc2626}
 .exp-banner{background:var(--panel);border-radius:6px;padding:5px 8px;border-left:4px solid var(--hot);font-weight:800;font-size:12px}.exp-banner.lucky{border-left-color:#eab308;background:#fef08a;color:#713f12}
 .lucky-tag{display:inline-block;background:linear-gradient(90deg,#f59e0b,#eab308);color:#101828;font-size:10px;font-weight:900;padding:1px 7px;border-radius:999px;margin-left:6px}
 .exp-sec-title{font-size:10px;font-weight:800;margin:2px 0 1px;opacity:.9}.exp-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px}
@@ -159,8 +167,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
   <h1 id="title">星界戦線 5対5</h1>
   <div class="acct">
     <select id="acct-select" aria-label="アカウント切替"></select>
-    <input id="acct-name" type="text" maxlength="16" placeholder="新規ユーザー名">
-    <button type="button" id="acct-create">作成/切替</button>
+    <button type="button" id="acct-open-reg" class="primary">新規登録・管理</button>
     <button type="button" class="sub" id="acct-del">削除</button>
   </div>
   <div class="lv-box" id="lv-box">
@@ -173,12 +180,52 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">全50ステージ（1-1〜5-10）。各X-10にLLボス出現。防衛は効果範囲内の拠点・戦艦が攻撃されると攻撃元MSへターゲットを向けます。</p></details>
+  <details><summary>遊び方</summary><p id="msg">アカウント登録・PIN保護・JSONバックアップ対応。全50ステージ（1-1〜5-10）。防衛は効果範囲内の拠点・戦艦が攻撃されると攻撃元MSへターゲットを向けます。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
   <div id="err"></div>
   <button type="button" class="big" id="go">このデッキで対戦する</button>
+</div>
+
+<div id="acct-modal" role="dialog" aria-modal="true" aria-labelledby="acct-title">
+  <div class="acct-box">
+    <div class="acct-head"><h2 id="acct-title">アカウント登録・管理</h2><button type="button" id="close-acct">閉じる</button></div>
+    <div class="acct-card">
+      <b>新規アカウント登録</b>
+      <label class="modal-field">ユーザー名（1〜16文字）
+        <input id="reg-name" type="text" maxlength="16" placeholder="例: Commander01">
+      </label>
+      <label class="modal-field">パスコード（任意・4桁数字）
+        <input id="reg-pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="空欄ならPINなし">
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="primary" id="reg-submit">登録して切替</button>
+        <button type="button" class="sub" id="reg-copy-deck">現デッキを引き継ぐ</button>
+      </div>
+    </div>
+    <div class="acct-card">
+      <b>選択中アカウントのPIN設定</b>
+      <div id="acct-pin-info" class="lv-sub"></div>
+      <label class="modal-field">新しい4桁PIN（空欄で解除）
+        <input id="pin-update-val" type="password" inputmode="numeric" maxlength="4" placeholder="4桁数字">
+      </label>
+      <div class="modal-actions">
+        <button type="button" id="pin-update-btn">PINを更新</button>
+      </div>
+    </div>
+    <div class="acct-card">
+      <b>バックアップ／復元（JSON）</b>
+      <div class="modal-actions">
+        <button type="button" id="acct-export">現アカウントを書き出し</button>
+        <button type="button" class="sub" id="acct-import">JSONから復元</button>
+      </div>
+      <label class="modal-field">バックアップJSON
+        <textarea id="acct-json" placeholder="ここに書き出しJSONが表示されます。復元時は貼り付けてください。"></textarea>
+      </label>
+    </div>
+    <div id="acct-status" class="acct-status" style="display:none"></div>
+  </div>
 </div>
 
 <div id="exp-modal" role="dialog" aria-modal="true" aria-labelledby="exp-title">
@@ -210,7 +257,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.51-guard-retaliation';
+const APP_VERSION = 'v0.9.52-account-reg';
 const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
@@ -300,19 +347,8 @@ function getUnitHead(msIndex){
 for(let i=0;i<MS.length;i++) getUnitHead(i);
 
 const STORY_STAGES=Array.from({length:50},(_,idx)=>{
-  const chap=Math.floor(idx/10)+1;
-  const sub=(idx%10)+1;
-  const lv=idx+1;
-  const isBoss=sub===10;
-  const baseDeck=chap===1
-    ? [[0,0],[1,5],[3,10],[2,8],[0,3]]
-    : chap===2
-      ? [[1,5],[3,10],[8,2],[6,1],[4,0]]
-      : chap===3
-        ? [[2,8],[9,5],[10,0],[7,11],[5,6]]
-        : chap===4
-          ? [[11,0],[9,5],[10,3],[7,10],[8,2]]
-          : [[12,5],[11,0],[10,3],[9,8],[7,10]];
+  const chap=Math.floor(idx/10)+1,sub=(idx%10)+1,lv=idx+1,isBoss=sub===10;
+  const baseDeck=chap===1?[[0,0],[1,5],[3,10],[2,8],[0,3]]:chap===2?[[1,5],[3,10],[8,2],[6,1],[4,0]]:chap===3?[[2,8],[9,5],[10,0],[7,11],[5,6]]:chap===4?[[11,0],[9,5],[10,3],[7,10],[8,2]]:[[12,5],[11,0],[10,3],[9,8],[7,10]];
   const deck=isBoss?[[13,11],...baseDeck.slice(1)]:baseDeck.map(x=>[...x]);
   return{name:`${chap}-${sub}：${isBoss?`巨神要塞戦(Lv.${lv})`:`宙域防衛線(Lv.${lv})`}`,enemyLv:lv,enemyTune:lv,isBoss,deck};
 });
@@ -339,7 +375,8 @@ function normalizeAccount(acc){
   const activeSlot=Math.max(0,Math.min(MAX_SLOTS-1,Number.isInteger(base.activeSlot)?base.activeSlot:0));
   const msOwned=normalizeMsOwned(base.msOwned,slots),msMat=normalizeMsMat(base.msMat);
   const gold=Number.isInteger(base.gold)?Math.max(0,base.gold):(Number.isInteger(base.medals)?Math.max(0,base.medals):3);
-  return{activeSlot,slots,matches:Array.isArray(base.matches)?base.matches:[],deck:cloneDeck(slots[activeSlot].deck),playerLv:Math.max(1,Math.min(MAX_LV,Number.isInteger(base.playerLv)?base.playerLv:1)),playerExp:Math.max(0,Number.isFinite(base.playerExp)?base.playerExp:0),storyCleared:Math.max(0,Math.min(STORY_STAGES.length,Number.isInteger(base.storyCleared)?base.storyCleared:0)),gold,silver:Math.max(0,Number.isInteger(base.silver)?base.silver:120),msOwned,msMat,plProg:normalizePlProgMap(base.plProg)};
+  const pin=(typeof base.pin==='string'&&/^\d{4}$/.test(base.pin))?base.pin:'';
+  return{pin,createdAt:typeof base.createdAt==='string'?base.createdAt:'',activeSlot,slots,matches:Array.isArray(base.matches)?base.matches:[],deck:cloneDeck(slots[activeSlot].deck),playerLv:Math.max(1,Math.min(MAX_LV,Number.isInteger(base.playerLv)?base.playerLv:1)),playerExp:Math.max(0,Number.isFinite(base.playerExp)?base.playerExp:0),storyCleared:Math.max(0,Math.min(STORY_STAGES.length,Number.isInteger(base.storyCleared)?base.storyCleared:0)),gold,silver:Math.max(0,Number.isInteger(base.silver)?base.silver:120),msOwned,msMat,plProg:normalizePlProgMap(base.plProg)};
 }
 function loadAccounts(){try{const raw=JSON.parse(localStorage.getItem(ACCT_KEY))||{};const out={};for(const k of Object.keys(raw))out[k]=normalizeAccount(raw[k]);return out}catch{return{}}}
 function saveAccounts(obj){try{localStorage.setItem(ACCT_KEY,JSON.stringify(obj))}catch{}}
@@ -351,10 +388,15 @@ function ensureAccount(){
 
 let currentUser=ensureAccount(),currentAccount=normalizeAccount(loadAccounts()[currentUser]),activeSlot=currentAccount.activeSlot,deck=cloneDeck(currentAccount.slots[activeSlot].deck);
 let gameMode='random',storyStageIdx=0,autoMode=0,lastEnemyDeck=[],lastEnemyMeta={playerLv:1,units:[]},lastGachaDrops=[],lastGachaMessage='ゴールドで新規MS/素材を獲得し、一覧からシルバー＋素材で強化できます。';
+let copyCurrentDeckOnRegister=false;
+
+function setAcctStatus(msg,isErr=false){
+  const el=$('acct-status');if(!el)return;
+  el.style.display='block';el.textContent=msg;el.classList.toggle('err',!!isErr);
+}
 
 function syncAutoBtn(){
-  const btn=$('auto-btn');
-  if(!btn)return;
+  const btn=$('auto-btn');if(!btn)return;
   btn.classList.remove('mode-1','mode-2');
   if(autoMode===1){btn.textContent='AUTO ON';btn.classList.add('mode-1');btn.setAttribute('aria-pressed','true')}
   else if(autoMode===2){btn.textContent='AUTO 2x';btn.classList.add('mode-2');btn.setAttribute('aria-pressed','true')}
@@ -370,9 +412,15 @@ const escapeHtml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace
 
 function getRandomBaseLv(acc){return Math.max(1,Math.min(MAX_LV,acc?.storyCleared||0))}
 
+function renderAccountModalInfo(){
+  const acc=normalizeAccount(loadAccounts()[currentUser]);
+  $('acct-pin-info').textContent=`現在：${currentUser}（${acc.pin?'4桁PIN設定済み':'PINなし'}）`;
+  $('reg-copy-deck').textContent=copyCurrentDeckOnRegister?'現デッキ引き継ぎ：ON':'現デッキを引き継ぐ';
+}
+
 function renderAccountAndSlots(){
   const accts=loadAccounts(),names=Object.keys(accts);
-  $('acct-select').innerHTML=names.map(n=>'<option value="'+encodeAttr(n)+'"'+(n===currentUser?' selected':'')+'>'+escapeHtml(n)+'</option>').join('');
+  $('acct-select').innerHTML=names.map(n=>'<option value="'+encodeAttr(n)+'"'+(n===currentUser?' selected':'')+'>'+escapeHtml(n)+(accts[n]?.pin?' 🔒':'')+'</option>').join('');
   const acc=normalizeAccount(accts[currentUser]);currentAccount=acc;
   $('player-lv').textContent='プレイヤー Lv.'+acc.playerLv+'/'+MAX_LV+' ('+APP_VERSION+')';
   $('gold-badge').textContent='ゴールド '+acc.gold;$('silver-badge').textContent='シルバー '+acc.silver;
@@ -382,22 +430,79 @@ function renderAccountAndSlots(){
   $('mode-random').classList.toggle('active',gameMode==='random');$('mode-story').classList.toggle('active',gameMode==='story');
   $('story-stage').style.display=gameMode==='story'?'block':'none';
   $('story-stage').innerHTML=STORY_STAGES.map((st,i)=>`<option value="${i}" ${i===storyStageIdx?'selected':''}>${escapeHtml(st.name)} ${i<acc.storyCleared?'[済]':''}</option>`).join('');
-  const baseEnemyLv=getRandomBaseLv(acc);
-  const minLv=Math.max(1,baseEnemyLv-5);
-  $('mode-desc').textContent=gameMode==='story'
-    ? `ストーリー進行度 ${acc.storyCleared}/${STORY_STAGES.length}（全50ステージ：1-1〜5-10）`
-    : `ランダム対戦：基準Lv.${baseEnemyLv}（${minLv}〜${baseEnemyLv}の範囲で変動）`;
+  const baseEnemyLv=getRandomBaseLv(acc),minLv=Math.max(1,baseEnemyLv-5);
+  $('mode-desc').textContent=gameMode==='story'?`ストーリー進行度 ${acc.storyCleared}/${STORY_STAGES.length}（全50ステージ：1-1〜5-10）`:`ランダム対戦：基準Lv.${baseEnemyLv}（${minLv}〜${baseEnemyLv}の範囲で変動）`;
+  renderAccountModalInfo();
 }
+
+$('acct-open-reg').onclick=()=>{
+  $('acct-status').style.display='none';
+  renderAccountModalInfo();
+  $('acct-modal').classList.add('open');
+};
+$('close-acct').onclick=()=>$('acct-modal').classList.remove('open');
+$('acct-modal').onclick=e=>{if(e.target===$('acct-modal'))$('acct-modal').classList.remove('open')};
+$('reg-copy-deck').onclick=()=>{copyCurrentDeckOnRegister=!copyCurrentDeckOnRegister;renderAccountModalInfo()};
+$('reg-submit').onclick=()=>{
+  const rawName=$('reg-name').value.trim().slice(0,16);
+  const rawPin=$('reg-pin').value.trim();
+  if(!rawName){setAcctStatus('ユーザー名を入力してください。',true);return}
+  if(rawPin && !/^\d{4}$/.test(rawPin)){setAcctStatus('PINは4桁の半角数字で入力してください。',true);return}
+  const accts=loadAccounts();
+  if(accts[rawName]){setAcctStatus('そのユーザー名はすでに登録されています。',true);return}
+  const initDeck=copyCurrentDeckOnRegister?cloneDeck(deck):cloneDeck(DEFAULT_DECK);
+  const newAcc=normalizeAccount({pin:rawPin,createdAt:new Date().toISOString(),deck:initDeck,matches:[]});
+  newAcc.slots[0].deck=cloneDeck(initDeck);
+  accts[rawName]=newAcc;
+  saveAccounts(accts);
+  currentUser=rawName;
+  syncAccountState();
+  pick=0;
+  $('reg-name').value='';$('reg-pin').value='';
+  editor();
+  setAcctStatus(`「${rawName}」を登録し、切り替えました。`);
+};
+$('pin-update-btn').onclick=()=>{
+  const rawPin=$('pin-update-val').value.trim();
+  if(rawPin && !/^\d{4}$/.test(rawPin)){setAcctStatus('PINは4桁の半角数字（または空欄で解除）にしてください。',true);return}
+  const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
+  acc.pin=rawPin;
+  accts[currentUser]=acc;
+  saveAccounts(accts);
+  $('pin-update-val').value='';
+  editor();
+  setAcctStatus(rawPin?'PINを更新しました。':'PINを解除しました。');
+};
+$('acct-export').onclick=()=>{
+  const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
+  const payload=JSON.stringify({version:APP_VERSION,username:currentUser,account:acc},null,2);
+  $('acct-json').value=payload;
+  setAcctStatus('JSONを書き出しました。コピーして保管してください。');
+};
+$('acct-import').onclick=()=>{
+  try{
+    const parsed=JSON.parse($('acct-json').value);
+    const uname=String(parsed?.username||'').trim().slice(0,16);
+    if(!uname||!parsed?.account){setAcctStatus('JSON形式が不正です。',true);return}
+    const accts=loadAccounts();
+    accts[uname]=normalizeAccount(parsed.account);
+    saveAccounts(accts);
+    currentUser=uname;
+    syncAccountState();
+    pick=0;
+    editor();
+    setAcctStatus(`「${uname}」を復元しました。`);
+  }catch{
+    setAcctStatus('JSONの読み込みに失敗しました。',true);
+  }
+};
 
 function scaleTo2x(base,lv,maxLv,cap){const t=Math.max(0,Math.min(1,(lv-1)/Math.max(1,maxLv-1)));return Math.min(cap,Math.round(base*(1+t)))}
 function getMsBonus(m,isPlayerTeam,overrideTune){
   const a=MS[m],rawTune=overrideTune!==undefined?overrideTune:(isPlayerTeam?(currentAccount.msMat?.[m]?.tune||MIN_TUNE):MIN_TUNE);
   const tune=Math.max(MIN_TUNE,Math.min(MAX_TUNE,rawTune));
   const mat=isPlayerTeam?(currentAccount.msMat?.[m]?.mat||0):0;
-  const hp=scaleTo2x(a[2],tune,MAX_TUNE,1000)-a[2];
-  const far=scaleTo2x(a[3],tune,MAX_TUNE,1000)-a[3];
-  const near=scaleTo2x(a[4],tune,MAX_TUNE,1000)-a[4];
-  const spd=scaleTo2x(a[6],tune,MAX_TUNE,1000)-a[6];
+  const hp=scaleTo2x(a[2],tune,MAX_TUNE,1000)-a[2],far=scaleTo2x(a[3],tune,MAX_TUNE,1000)-a[3],near=scaleTo2x(a[4],tune,MAX_TUNE,1000)-a[4],spd=scaleTo2x(a[6],tune,MAX_TUNE,1000)-a[6];
   const pLvDiff=isPlayerTeam?Math.max(0,(currentAccount.playerLv||1)-1):0;
   return{tune,mat,hp,far,near,spd,pHp:Math.min(120,Math.round(pLvDiff*1.2)),pFar:Math.min(35,Math.round(pLvDiff*.35)),pNear:Math.min(35,Math.round(pLvDiff*.35)),pSpd:Math.min(25,Math.round(pLvDiff*.25))};
 }
@@ -427,9 +532,7 @@ function buildEnemyDeck(){
   }
   candidates.sort((a,b)=>b.score-a.score);
   const pickedDeck=candidates[Math.floor(Math.random()*Math.min(5,candidates.length))].deck;
-  const baseLv=getRandomBaseLv(currentAccount);
-  const delta=-Math.floor(Math.random()*6);
-  const enemyPlayerLv=Math.max(1,Math.min(MAX_LV,baseLv+delta));
+  const baseLv=getRandomBaseLv(currentAccount),delta=-Math.floor(Math.random()*6),enemyPlayerLv=Math.max(1,Math.min(MAX_LV,baseLv+delta));
   lastEnemyMeta={playerLv:enemyPlayerLv,isStory:false,units:pickedDeck.map(([m,p])=>({ms:m,pl:p,msTune:Math.max(MIN_TUNE,Math.min(MAX_TUNE,enemyPlayerLv)),plLv:Math.max(1,Math.min(MAX_LV,enemyPlayerLv))}))};
   return pickedDeck;
 }
@@ -526,8 +629,16 @@ function renderGacha(){
 }
 $('open-gacha').onclick=()=>{renderGacha();$('gacha-modal').classList.add('open')};$('close-gacha').onclick=()=>$('gacha-modal').classList.remove('open');$('gacha-modal').onclick=e=>{if(e.target===$('gacha-modal'))$('gacha-modal').classList.remove('open')};$('ms-inv-list').onclick=e=>{const b=e.target.closest('[data-tune]');if(b)tuneMsFromGacha(+b.getAttribute('data-tune'))};$('pull-1').onclick=()=>pullMsGacha(1);$('pull-10').onclick=()=>pullMsGacha(10);
 $('mode-random').onclick=()=>{gameMode='random';renderAccountAndSlots()};$('mode-story').onclick=()=>{gameMode='story';renderAccountAndSlots()};$('story-stage').onchange=e=>{storyStageIdx=+e.target.value;renderAccountAndSlots()};
-$('acct-select').onchange=e=>{if(loadAccounts()[e.target.value]){currentUser=e.target.value;syncAccountState();pick=0;editor()}};
-$('acct-create').onclick=()=>{const raw=$('acct-name').value.trim().slice(0,16);if(!raw)return;const accts=loadAccounts();if(!accts[raw])accts[raw]=normalizeAccount({deck:cloneDeck(deck),matches:[]});currentUser=raw;saveAccounts(accts);syncAccountState();$('acct-name').value='';pick=0;editor()};
+$('acct-select').onchange=e=>{
+  const targetName=e.target.value,accts=loadAccounts();
+  if(!accts[targetName])return;
+  const targetAcc=normalizeAccount(accts[targetName]);
+  if(targetAcc.pin){
+    const inputPin=prompt(`${targetName} の4桁PINを入力してください`);
+    if(inputPin!==targetAcc.pin){alert('PINが一致しません');renderAccountAndSlots();return}
+  }
+  currentUser=targetName;syncAccountState();pick=0;editor();
+};
 $('acct-del').onclick=()=>{const accts=loadAccounts(),names=Object.keys(accts);if(names.length<=1){alert('最後のアカウントは削除できません');return}delete accts[currentUser];currentUser=Object.keys(accts)[0];saveAccounts(accts);syncAccountState();pick=0;editor()};
 $('slot-tabs').onclick=e=>{const btn=e.target.closest('[data-slot]');if(!btn)return;persistCurrentDeck();const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);activeSlot=Math.max(0,Math.min(MAX_SLOTS-1,+btn.getAttribute('data-slot')));acc.activeSlot=activeSlot;accts[currentUser]=acc;saveAccounts(accts);deck=cloneDeck(acc.slots[activeSlot].deck);pick=0;editor()};
 $('slot-save').onclick=()=>{persistCurrentDeck($('slot-name').value);editor()};$('slot-reset').onclick=()=>{deck=cloneDeck(DEFAULT_DECK);persistCurrentDeck('デッキ'+(activeSlot+1));pick=0;editor()};
@@ -543,8 +654,7 @@ function getEnemyLevelRewardPct(enUnits){
 function recordMatch(myTotalHp,enTotalHp){
   const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]),a=Math.max(0,myTotalHp|0),b=Math.max(0,enTotalHp|0),res=a===b?'DRAW':a>b?'WIN':'LOSE';
   const enDeck=(lastEnemyDeck.length===5?lastEnemyDeck:DEFAULT_DECK).map(x=>[...x]),enUnits=Array.isArray(lastEnemyMeta?.units)&&lastEnemyMeta.units.length===5?lastEnemyMeta.units.map(u=>({...u})):enDeck.map(([msId,plId])=>({ms:msId,pl:plId,msTune:MIN_TUNE,plLv:1}));
-  const rewardPct=getEnemyLevelRewardPct(enUnits);
-  const rewardMult=rewardPct/100;
+  const rewardPct=getEnemyLevelRewardPct(enUnits),rewardMult=rewardPct/100;
   const lucky=Math.random()<LUCKY_RATE,mult=lucky?LUCKY_MULT:1;
   const pExpGain=res==='WIN'?120:res==='DRAW'?70:50;
   const goldGain=Math.round((res==='WIN'?3:res==='DRAW'?2:1)*rewardMult*mult);
@@ -655,28 +765,16 @@ function autoPlayerAi(){
   const waiting=U.filter(u=>!u.team&&u.down===-1).sort((a,b)=>C[a.t]-C[b.t]);
   for(const u of waiting){
     if(cost[0]<C[u.t])break;
-    const lane=u.i%2;
-    const brokenEn=P.filter(b=>b.team===1&&b.hp<=0);
+    const lane=u.i%2,brokenEn=P.filter(b=>b.team===1&&b.hp<=0);
     let targetPos;
-    if(R[u.t]==='防衛'){
-      const ownPost=P.find(b=>b.team===0&&b.hp>0&&+(b.x>180)===lane);
-      targetPos=ownPost?{x:ownPost.x,y:ownPost.y-22}:{x:lane?290:70,y:455};
-    }else if(brokenEn.length&&Math.random()<.5){
-      const b=brokenEn[Math.floor(Math.random()*brokenEn.length)];
-      targetPos={x:b.x+(Math.random()-.5)*40,y:Math.max(40,b.y-25)};
-    }else{
-      targetPos={x:(lane?265:95)+(Math.random()-.5)*36,y:310+Math.random()*120};
-    }
+    if(R[u.t]==='防衛'){const ownPost=P.find(b=>b.team===0&&b.hp>0&&+(b.x>180)===lane);targetPos=ownPost?{x:ownPost.x,y:ownPost.y-22}:{x:lane?290:70,y:455}}
+    else if(brokenEn.length&&Math.random()<.5){const b=brokenEn[Math.floor(Math.random()*brokenEn.length)];targetPos={x:b.x+(Math.random()-.5)*40,y:Math.max(40,b.y-25)}}
+    else{targetPos={x:(lane?265:95)+(Math.random()-.5)*36,y:310+Math.random()*120}}
     if(deploy(u,targetPos))sel=-1;
   }
   U.filter(u=>!u.team&&!u.down&&!u.launch).forEach(u=>{
     special(0,u);
-    if(R[u.t]==='防衛'&&!(time>u.sw)){
-      const cnt=l=>U.filter(v=>v.team===1&&!v.down&&!v.launch&&v.y>260&&+(v.x>180)===l).length;
-      if(cost[0]>=3&&cnt(1-u.lane)>cnt(u.lane)){
-        cost[0]-=3;u.lane=1-u.lane;u.lock=null;u.aggro=false;u.moveLane=true;u.sw=time-8;
-      }
-    }
+    if(R[u.t]==='防衛'&&!(time>u.sw)){const cnt=l=>U.filter(v=>v.team===1&&!v.down&&!v.launch&&v.y>260&&+(v.x>180)===l).length;if(cost[0]>=3&&cnt(1-u.lane)>cnt(u.lane)){cost[0]-=3;u.lane=1-u.lane;u.lock=null;u.aggro=false;u.moveLane=true;u.sw=time-8}}
   });
 }
 
@@ -709,12 +807,7 @@ function step(dt){
       if(u.down){if(u.down>0){const redeployMul=(!u.team&&T[16]==='redeploy_half'&&T[14]>=30)?1.8:1;u.down-=dt*redeployMul;if(u.down<=0){u.down=-1;u.lock=null;u.aggro=false;u.moveLane=false;u.launch=null}}continue}
       if(u.launch){u.launch.t+=dt;const p=Math.min(1,u.launch.t/u.launch.dur),ease=1-Math.pow(1-p,3);u.x=u.launch.sx+(u.launch.tx-u.launch.sx)*ease;u.y=u.launch.sy+(u.launch.ty-u.launch.sy)*ease;if(p>=1){u.x=u.launch.tx;u.y=u.launch.ty;u.tx=u.x;u.ty=u.y;u.cool=Math.max(u.cool,.25);u.launch=null;if(!u.summonUsed&&T[15]==='summon'&&T[13]>=25){u.summonUsed=true;const sup=U.find(v=>v.team===u.team&&v.i!==u.i&&v.down>0&&R[v.t]==='殲滅');if(sup){sup.down=0;sup.hp=Math.round(TYPES[sup.t][2]*.5);sup.lane=u.lane;sup.x=u.x+18;sup.y=u.y;sup.tx=sup.x;sup.ty=sup.y}}}continue}
       const lo=u.lane?195:12,hi=u.lane?348:165,homeY=u.team?60:460,laneCenterX=u.lane?295:65;let tx=u.tx,ty=u.ty;
-      if(u.moveLane){
-        const post=P.find(b2=>b2.team===u.team&&b2.hp>0&&+(b2.x>180)===u.lane);
-        tx=post?post.x:laneCenterX;
-        ty=post?(post.y+(u.team?24:-24)):homeY;
-        if(Math.hypot(tx-u.x,ty-u.y)<30)u.moveLane=false;
-      }
+      if(u.moveLane){const post=P.find(b2=>b2.team===u.team&&b2.hp>0&&+(b2.x>180)===u.lane);tx=post?post.x:laneCenterX;ty=post?(post.y+(u.team?24:-24)):homeY;if(Math.hypot(tx-u.x,ty-u.y)<30)u.moveLane=false}
       else if(R[u.t]==='防衛'){const clamped=u.aggro?{x:tx,y:ty}:clampDefenseTarget(u,{x:tx,y:ty});tx=clamped.x;ty=clamped.y}
       else if(!u.aggro){const switching=band(u)&&+(u.x>180)!==u.lane;if(switching){tx=u.x<180?Math.max(u.x,125):Math.min(u.x,235);ty=homeY}else{const enter=band(u)||(u.y<=100&&u.ty>100)||(u.y>=420&&u.ty<420);if(enter){tx=Math.max(lo,Math.min(hi,tx));if(u.x<lo||u.x>hi)ty=u.y}}}
       const d=Math.hypot(tx-u.x,ty-u.y);if(d>2.5){const m=Math.min(d,(u.moveLane?spdPx*1.65:spdPx)*dt);u.x+=(tx-u.x)/d*m;u.y+=(ty-u.y)/d*m}
