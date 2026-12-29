@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.47-auto-cycle-2x
+  Version: v0.9.48-ms-lv1-enemy-reward
   Updated: 2026-12-29
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.47)</title>
+<title>星界戦線 5対5 (v0.9.48)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -155,7 +155,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">AUTOボタンは1回でON、2回で2倍速、3回でOFF（開始時は毎回OFF）。防衛機体は110ms長押し後に左右フリック（14px以上）で反対レーンへ移動。</p></details>
+  <details><summary>遊び方</summary><p id="msg">MS初期Lv.1。ランダム対戦は相手デッキLv合計に応じて報酬倍率アップ（全Lv1=100%、+1ごとに+1%、四捨五入）。AUTOボタンは1回でON、2回で2倍速、3回でOFF。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -192,7 +192,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.47-auto-cycle-2x';
+const APP_VERSION = 'v0.9.48-ms-lv1-enemy-reward';
 const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
@@ -275,14 +275,14 @@ const STORY_STAGES=[
   {name:'第5話：巨神要塞決戦',enemyLv:40,enemyTune:38,deck:[[13,11],[12,5],[11,0],[10,3],[8,10]]}
 ];
 
-const MAX_LV=100, MAX_TUNE=100, LUCKY_RATE=0.10, LUCKY_MULT=100, UNIT_DMG_SCALE=0.145, BASE_DMG_SCALE=0.072;
-const tuneMatCost=tune=>tune+1;
-const tuneSilverCost=tune=>60+tune*35;
+const MAX_LV=100, MIN_TUNE=1, MAX_TUNE=100, LUCKY_RATE=0.10, LUCKY_MULT=100, UNIT_DMG_SCALE=0.145, BASE_DMG_SCALE=0.072;
+const tuneMatCost=tune=>Math.max(1,tune);
+const tuneSilverCost=tune=>60+Math.max(0,tune-1)*35;
 const reqExpForLevel=lv=>100+(lv-1)*45;
 function applyExp(entity,addExp){let lv=Math.max(1,Math.min(MAX_LV,entity?.lv||1)),exp=Math.max(0,entity?.exp||0)+Math.max(0,addExp||0),gainedLv=0;while(lv<MAX_LV){const need=reqExpForLevel(lv);if(exp>=need){exp-=need;lv++;gainedLv++}else break}if(lv>=MAX_LV)exp=0;return{lv,exp,gainedLv}}
 function normalizePlProgMap(raw){const o={};for(let i=0;i<PL.length;i++){const e=raw&&raw[i];o[i]={lv:Math.max(1,Math.min(MAX_LV,Number.isInteger(e?.lv)?e.lv:1)),exp:Math.max(0,Number.isFinite(e?.exp)?e.exp:0)}}return o}
 function normalizeMsOwned(raw,deckSlots){const set=new Set(Array.isArray(raw)?raw.filter(n=>Number.isInteger(n)&&MS[n]):[]);for(const s of deckSlots)for(const[m]of s.deck)set.add(m);if(!set.size)set.add(0);return[...set].sort((a,b)=>a-b)}
-function normalizeMsMat(raw){const o={};for(let i=0;i<MS.length;i++){const e=raw&&raw[i];if(typeof e==='number')o[i]={mat:Math.max(0,e|0),tune:0};else o[i]={mat:Math.max(0,Number.isInteger(e?.mat)?e.mat:0),tune:Math.max(0,Math.min(MAX_TUNE,Number.isInteger(e?.tune)?e.tune:0))}}return o}
+function normalizeMsMat(raw){const o={};for(let i=0;i<MS.length;i++){const e=raw&&raw[i];if(typeof e==='number')o[i]={mat:Math.max(0,e|0),tune:MIN_TUNE};else o[i]={mat:Math.max(0,Number.isInteger(e?.mat)?e.mat:0),tune:Math.max(MIN_TUNE,Math.min(MAX_TUNE,Number.isInteger(e?.tune)?e.tune:MIN_TUNE))}}return o}
 
 const ACCT_KEY='sf5_accounts_v1', CUR_KEY='sf5_cur_user_v1', MAX_SLOTS=3;
 const DEFAULT_DECK=[[2,6],[5,5],[7,11],[4,0],[6,2]];
@@ -339,17 +339,18 @@ function renderAccountAndSlots(){
   $('story-stage').style.display=gameMode==='story'?'block':'none';
   $('story-stage').innerHTML=STORY_STAGES.map((st,i)=>`<option value="${i}" ${i===storyStageIdx?'selected':''}>${escapeHtml(st.name)} (敵Lv.${st.enemyLv}) ${i<acc.storyCleared?'[済]':''}</option>`).join('');
   const baseEnemyLv=Math.max(1,Math.min(MAX_LV,1+Math.floor(acc.storyCleared*3.5)));
-  $('mode-desc').textContent=gameMode==='story'?`ストーリー進行度 ${acc.storyCleared}/${STORY_STAGES.length}：固定NPCデッキと対戦`:`ランダム対戦：ストーリー進捗連動の敵Lv.${baseEnemyLv}前後（振れ幅±3）`;
+  $('mode-desc').textContent=gameMode==='story'?`ストーリー進行度 ${acc.storyCleared}/${STORY_STAGES.length}：固定NPCデッキと対戦`:`ランダム対戦：ストーリー進捗連動の敵Lv.${baseEnemyLv}前後（振れ幅±3・報酬Lv補正あり）`;
 }
 
 function scaleTo2x(base,lv,maxLv,cap){const t=Math.max(0,Math.min(1,(lv-1)/Math.max(1,maxLv-1)));return Math.min(cap,Math.round(base*(1+t)))}
 function getMsBonus(m,isPlayerTeam,overrideTune){
-  const a=MS[m],tune=overrideTune!==undefined?overrideTune:(isPlayerTeam?(currentAccount.msMat?.[m]?.tune||0):0);
+  const a=MS[m],rawTune=overrideTune!==undefined?overrideTune:(isPlayerTeam?(currentAccount.msMat?.[m]?.tune||MIN_TUNE):MIN_TUNE);
+  const tune=Math.max(MIN_TUNE,Math.min(MAX_TUNE,rawTune));
   const mat=isPlayerTeam?(currentAccount.msMat?.[m]?.mat||0):0;
-  const hp=scaleTo2x(a[2],tune+1,MAX_TUNE,1000)-a[2];
-  const far=scaleTo2x(a[3],tune+1,MAX_TUNE,1000)-a[3];
-  const near=scaleTo2x(a[4],tune+1,MAX_TUNE,1000)-a[4];
-  const spd=scaleTo2x(a[6],tune+1,MAX_TUNE,1000)-a[6];
+  const hp=scaleTo2x(a[2],tune,MAX_TUNE,1000)-a[2];
+  const far=scaleTo2x(a[3],tune,MAX_TUNE,1000)-a[3];
+  const near=scaleTo2x(a[4],tune,MAX_TUNE,1000)-a[4];
+  const spd=scaleTo2x(a[6],tune,MAX_TUNE,1000)-a[6];
   const pLvDiff=isPlayerTeam?Math.max(0,(currentAccount.playerLv||1)-1):0;
   return{tune,mat,hp,far,near,spd,pHp:Math.min(120,Math.round(pLvDiff*1.2)),pFar:Math.min(35,Math.round(pLvDiff*.35)),pNear:Math.min(35,Math.round(pLvDiff*.35)),pSpd:Math.min(25,Math.round(pLvDiff*.25))};
 }
@@ -359,7 +360,7 @@ function getPlBonus(p,isPlayerTeam,overrideLv){
 }
 const stats=([m,p],isPlayerTeam=true,meta=null)=>{
   const a=MS[m],b=PL[p],mb=getMsBonus(m,isPlayerTeam,meta?.msTune),pb=getPlBonus(p,isPlayerTeam,meta?.plLv),size=a[9]||'M';
-  let hp=a[2]+b[3]+mb.hp+pb.hp+mb.pHp,far=a[3]+b[4]+mb.far+pb.far+mb.pFar,near=a[4]+b[5]+mb.near+pb.near+mb.pNear,spd=a[6]+b[6]+mb.spd+pb.spd+mb.pSpd,pow=a[7]+Math.round(mb.tune*.5);
+  let hp=a[2]+b[3]+mb.hp+pb.hp+mb.pHp,far=a[3]+b[4]+mb.far+pb.far+mb.pFar,near=a[4]+b[5]+mb.near+pb.near+mb.pNear,spd=a[6]+b[6]+mb.spd+pb.spd+mb.pSpd,pow=a[7]+Math.round((mb.tune-1)*.5);
   if(pb.lv>=30&&b[7]==='l_boost'&&(SIZE_RANK[size]||2)>=3){hp=Math.round(hp*1.1);far=Math.round(far*1.1);near=Math.round(near*1.1);spd=Math.round(spd*1.1)}
   if(pb.lv>=30&&b[7]==='sp_boost')pow=Math.round(pow*1.15);
   return[a[0],b[0],hp,far,near,a[5],spd,pow,a[0].split('・')[0],a[8],m,p,size,mb.tune,pb.lv,a[11]||'none',b[7]||'l_boost'];
@@ -368,7 +369,7 @@ const price=([m,p])=>MS[m][1]+PL[p][2];
 
 function isGoodPair(m,p){const mainClose=MS[m][8]===1,plSpec=PL[p][0];if(!mainClose&&plSpec==='近')return false;if(mainClose&&plSpec==='遠')return false;return true}
 function buildEnemyDeck(){
-  if(gameMode==='story'){const st=STORY_STAGES[Math.max(0,Math.min(STORY_STAGES.length-1,storyStageIdx))];lastEnemyMeta={playerLv:st.enemyLv,isStory:true,stageIdx:storyStageIdx,units:st.deck.map(([m,p])=>({ms:m,pl:p,msTune:st.enemyTune,plLv:st.enemyLv}))};return cloneDeck(st.deck)}
+  if(gameMode==='story'){const st=STORY_STAGES[Math.max(0,Math.min(STORY_STAGES.length-1,storyStageIdx))];lastEnemyMeta={playerLv:st.enemyLv,isStory:true,stageIdx:storyStageIdx,units:st.deck.map(([m,p])=>({ms:m,pl:p,msTune:Math.max(MIN_TUNE,st.enemyTune),plLv:st.enemyLv}))};return cloneDeck(st.deck)}
   const candidates=[];
   for(let trial=0;trial<24;trial++){
     const msPool=[...Array(MS.length-1).keys()].sort(()=>Math.random()-.5),plPool=[...Array(PL.length).keys()].sort(()=>Math.random()-.5),chosen=[],usedP=new Set(),needRoles=['制圧','殲滅','防衛'];
@@ -381,7 +382,7 @@ function buildEnemyDeck(){
   const pickedDeck=candidates[Math.floor(Math.random()*Math.min(5,candidates.length))].deck;
   const progLv=Math.max(1,Math.min(MAX_LV,1+Math.floor((currentAccount?.storyCleared||0)*3.5)));
   const enemyPlayerLv=Math.max(1,Math.min(MAX_LV,progLv+Math.floor(Math.random()*7)-3));
-  lastEnemyMeta={playerLv:enemyPlayerLv,isStory:false,units:pickedDeck.map(([m,p])=>({ms:m,pl:p,msTune:Math.max(1,Math.min(MAX_TUNE,enemyPlayerLv+Math.floor(Math.random()*7)-3)),plLv:Math.max(1,Math.min(MAX_LV,enemyPlayerLv+Math.floor(Math.random()*7)-3))}))};
+  lastEnemyMeta={playerLv:enemyPlayerLv,isStory:false,units:pickedDeck.map(([m,p])=>({ms:m,pl:p,msTune:Math.max(MIN_TUNE,Math.min(MAX_TUNE,enemyPlayerLv+Math.floor(Math.random()*7)-3)),plLv:Math.max(1,Math.min(MAX_LV,enemyPlayerLv+Math.floor(Math.random()*7)-3))}))};
   return pickedDeck;
 }
 
@@ -393,7 +394,7 @@ function editor(){
   try{
     $('err').textContent='';renderAccountAndSlots();
     const box=$('deck'),roleCol={'殲滅':'var(--c1)','制圧':'var(--c2)','防衛':'var(--c3)'},ownedSet=new Set(currentAccount.msOwned||[]);
-    const msOpts=(sel)=>MS.map((x,n)=>{if(x[9]==='BOSS_LL'&&!ownedSet.has(n))return'';const info=currentAccount.msMat?.[n]||{mat:0,tune:0};const own=ownedSet.has(n);return'<option value="'+n+'"'+(n===sel?' selected':'')+(own?'':' disabled')+'>['+(x[10]||'C')+'] '+x[0]+' ['+(x[9]||'M')+'] [Lv.'+info.tune+']'+(own?'':' (未所持)')+'</option>'}).join('');
+    const msOpts=(sel)=>MS.map((x,n)=>{if(x[9]==='BOSS_LL'&&!ownedSet.has(n))return'';const info=currentAccount.msMat?.[n]||{mat:0,tune:MIN_TUNE};const own=ownedSet.has(n);return'<option value="'+n+'"'+(n===sel?' selected':'')+(own?'':' disabled')+'>['+(x[10]||'C')+'] '+x[0]+' ['+(x[9]||'M')+'] [Lv.'+Math.max(MIN_TUNE,info.tune)+']'+(own?'':' (未所持)')+'</option>'}).join('');
     const plOpts=(sel)=>PL.map((x,n)=>{const lv=currentAccount.plProg?.[n]?.lv||1;return'<option value="'+n+'"'+(n===sel?' selected':'')+'>'+x[1]+'・'+x[0]+' (Lv.'+lv+')</option>'}).join('');
     const tabs='<div class="tabs">'+deck.map((d,k)=>'<button type="button" data-s="'+k+'" class="'+(k===pick?'on':'')+'" style="--role:'+roleCol[PL[d[1]][1]]+'"><span class="thumb">'+artLabel(0,d[0])+artImg(0,d[0])+'</span><span class="thumb">'+artLabel(1,d[1])+artImg(1,d[1])+'</span><small>'+PL[d[1]][1]+' '+price(d)+'</small></button>').join('')+'</div>';
 
@@ -457,12 +458,13 @@ function pullMsGacha(count){
   const costGold=count*3,accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
   if(acc.gold<costGold){lastGachaMessage=`ゴールドが足りません（必要:${costGold}G / 所持:${acc.gold}G）`;lastGachaDrops=[];renderGacha();return}
   acc.gold-=costGold;const owned=new Set(acc.msOwned),drops=[];
-  for(let i=0;i<count;i++){const msId=rollMsPoolByRarity(),matGain=rollMatCount(),info=acc.msMat[msId]||{mat:0,tune:0},isNew=!owned.has(msId);if(isNew)owned.add(msId);info.mat+=matGain;acc.msMat[msId]=info;drops.push({msId,matGain,isNew})}
+  for(let i=0;i<count;i++){const msId=rollMsPoolByRarity(),matGain=rollMatCount(),info=acc.msMat[msId]||{mat:0,tune:MIN_TUNE},isNew=!owned.has(msId);if(isNew){owned.add(msId);info.tune=Math.max(MIN_TUNE,info.tune||MIN_TUNE)}info.mat+=matGain;acc.msMat[msId]=info;drops.push({msId,matGain,isNew})}
   acc.msOwned=[...owned].sort((a,b)=>a-b);lastGachaMessage=`${count}回抽選完了（-${costGold}G）`;lastGachaDrops=drops;currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);renderGacha();editor();
 }
 function tuneMsFromGacha(msId){
   const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);if(!acc.msOwned.includes(msId))return;
-  const info=acc.msMat[msId]||{mat:0,tune:0},mCost=tuneMatCost(info.tune),sCost=tuneSilverCost(info.tune);
+  const info=acc.msMat[msId]||{mat:0,tune:MIN_TUNE};info.tune=Math.max(MIN_TUNE,info.tune);
+  const mCost=tuneMatCost(info.tune),sCost=tuneSilverCost(info.tune);
   if(info.tune>=MAX_TUNE){lastGachaMessage=`${MS[msId][0]} は最大Lv.${MAX_TUNE}です`;lastGachaDrops=[];renderGacha();return}
   if(info.mat<mCost||acc.silver<sCost){lastGachaMessage=`強化不足（材${mCost}・${sCost}S必要 / 所持:材${info.mat}・${acc.silver}S）`;lastGachaDrops=[];renderGacha();return}
   info.mat-=mCost;info.tune++;acc.silver-=sCost;acc.msMat[msId]=info;lastGachaMessage=`${MS[msId][0]} をLv.${info.tune}に強化（-${mCost}材 / -${sCost}S）`;lastGachaDrops=[{msId,matGain:-mCost,isNew:false}];currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);renderGacha();editor();
@@ -472,7 +474,7 @@ function renderGacha(){
   $('gacha-summary').textContent=`${currentUser}：${acc.gold}G ／ ${acc.silver}S ／ 解放MS ${acc.msOwned.length}/${MS.length}`;
   const dropsHtml=lastGachaDrops.length?'<div class="gacha-drops">'+lastGachaDrops.map(d=>{const rar=MS[d.msId][10]||'C';const tier=d.matGain>=64?'tier-64':d.matGain>=32?'tier-32':d.matGain>=16?'tier-16':'';const label=d.matGain<0?`強化-${Math.abs(d.matGain)}材`:`${d.isNew?'【新規】':''}+${d.matGain}材`;return`<div class="gacha-drop-outer ${tier}"><div class="gacha-drop-chip"><span class="gacha-drop-thumb">${artLabel(0,d.msId)}${artImg(0,d.msId)}</span><span><span class="rar-badge rar-${rar}">${rar}</span> ${escapeHtml(MS[d.msId][0])} ${label}</span></div></div>`}).join('')+'</div>':'';
   $('gacha-result').innerHTML=`<div>${escapeHtml(lastGachaMessage)}</div>${dropsHtml}`;
-  $('ms-inv-list').innerHTML=MS.map((m,i)=>{if(m[9]==='BOSS_LL'&&!owned.has(i))return'';const rar=m[10]||'C';const own=owned.has(i),info=acc.msMat[i]||{mat:0,tune:0},mCost=tuneMatCost(info.tune),sCost=tuneSilverCost(info.tune),canTune=own&&info.tune<MAX_TUNE&&info.mat>=mCost&&acc.silver>=sCost;return`<div class="ms-inv-card rarity-${rar} ${own?'':'locked'}"><div class="ms-inv-thumb">${escapeHtml(m[0])}${artImg(0,i)}</div><b><span class="rar-badge rar-${rar}">${rar}</span> ${escapeHtml(m[0])} (${m[9]})</b><div>${own?'所持済':'未所持'} / Lv.${info.tune} / 材${info.mat}</div><button type="button" class="g-tune-btn" data-tune="${i}" ${canTune?'':'disabled'}>${info.tune>=MAX_TUNE?'MAX Lv.100':`強化(${mCost}材/${sCost}S)`}</button></div>`}).join('');
+  $('ms-inv-list').innerHTML=MS.map((m,i)=>{if(m[9]==='BOSS_LL'&&!owned.has(i))return'';const rar=m[10]||'C';const own=owned.has(i),info=acc.msMat[i]||{mat:0,tune:MIN_TUNE};const tune=Math.max(MIN_TUNE,info.tune);const mCost=tuneMatCost(tune),sCost=tuneSilverCost(tune),canTune=own&&tune<MAX_TUNE&&info.mat>=mCost&&acc.silver>=sCost;return`<div class="ms-inv-card rarity-${rar} ${own?'':'locked'}"><div class="ms-inv-thumb">${escapeHtml(m[0])}${artImg(0,i)}</div><b><span class="rar-badge rar-${rar}">${rar}</span> ${escapeHtml(m[0])} (${m[9]})</b><div>${own?'所持済':'未所持'} / Lv.${tune} / 材${info.mat}</div><button type="button" class="g-tune-btn" data-tune="${i}" ${canTune?'':'disabled'}>${tune>=MAX_TUNE?'MAX Lv.100':`強化(${mCost}材/${sCost}S)`}</button></div>`}).join('');
 }
 $('open-gacha').onclick=()=>{renderGacha();$('gacha-modal').classList.add('open')};$('close-gacha').onclick=()=>$('gacha-modal').classList.remove('open');$('gacha-modal').onclick=e=>{if(e.target===$('gacha-modal'))$('gacha-modal').classList.remove('open')};$('ms-inv-list').onclick=e=>{const b=e.target.closest('[data-tune]');if(b)tuneMsFromGacha(+b.getAttribute('data-tune'))};$('pull-1').onclick=()=>pullMsGacha(1);$('pull-10').onclick=()=>pullMsGacha(10);
 $('mode-random').onclick=()=>{gameMode='random';renderAccountAndSlots()};$('mode-story').onclick=()=>{gameMode='story';renderAccountAndSlots()};$('story-stage').onchange=e=>{storyStageIdx=+e.target.value;renderAccountAndSlots()};
@@ -483,24 +485,38 @@ $('slot-tabs').onclick=e=>{const btn=e.target.closest('[data-slot]');if(!btn)ret
 $('slot-save').onclick=()=>{persistCurrentDeck($('slot-name').value);editor()};$('slot-reset').onclick=()=>{deck=cloneDeck(DEFAULT_DECK);persistCurrentDeck('デッキ'+(activeSlot+1));pick=0;editor()};
 
 function getTotalDefenseHp(team){return Math.round(Math.max(0,bases[team])+P.filter(p=>p.team===team&&p.hp>0).reduce((s,p)=>s+Math.max(0,p.hp),0))}
+function getEnemyLevelRewardPct(enUnits){
+  if(gameMode!=='random')return 100;
+  const units=Array.isArray(enUnits)?enUnits:[];
+  const sumLv=units.reduce((s,u)=>s+Math.max(MIN_TUNE,u?.msTune||MIN_TUNE)+Math.max(1,u?.plLv||1),0);
+  const baseSum=Math.max(1,units.length||5)*2; // 全MS Lv1 + 全PL Lv1 = 10
+  return Math.max(100,100+Math.max(0,sumLv-baseSum));
+}
 function recordMatch(myTotalHp,enTotalHp){
   const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]),a=Math.max(0,myTotalHp|0),b=Math.max(0,enTotalHp|0),res=a===b?'DRAW':a>b?'WIN':'LOSE';
-  const lucky=Math.random()<LUCKY_RATE,mult=lucky?LUCKY_MULT:1,pExpGain=res==='WIN'?120:res==='DRAW'?70:50,goldGain=(res==='WIN'?3:res==='DRAW'?2:1)*mult,silverGain=(res==='WIN'?120:res==='DRAW'?80:50)*mult,plExpGain=(res==='WIN'?80:res==='DRAW'?50:35)*mult;
+  const enDeck=(lastEnemyDeck.length===5?lastEnemyDeck:DEFAULT_DECK).map(x=>[...x]),enUnits=Array.isArray(lastEnemyMeta?.units)&&lastEnemyMeta.units.length===5?lastEnemyMeta.units.map(u=>({...u})):enDeck.map(([msId,plId])=>({ms:msId,pl:plId,msTune:MIN_TUNE,plLv:1}));
+  const rewardPct=getEnemyLevelRewardPct(enUnits);
+  const rewardMult=rewardPct/100;
+  const lucky=Math.random()<LUCKY_RATE,mult=lucky?LUCKY_MULT:1;
+  const pExpGain=res==='WIN'?120:res==='DRAW'?70:50;
+  const goldGain=Math.round((res==='WIN'?3:res==='DRAW'?2:1)*rewardMult*mult);
+  const silverGain=Math.round((res==='WIN'?120:res==='DRAW'?80:50)*rewardMult*mult);
+  const plExpGain=Math.round((res==='WIN'?80:res==='DRAW'?50:35)*rewardMult*mult);
   if(gameMode==='story'&&res==='WIN')acc.storyCleared=Math.max(acc.storyCleared,Math.min(STORY_STAGES.length,storyStageIdx+1));
   const pBeforeLv=acc.playerLv,pRes=applyExp({lv:acc.playerLv,exp:acc.playerExp},pExpGain);acc.playerLv=pRes.lv;acc.playerExp=pRes.exp;acc.gold+=goldGain;acc.silver+=silverGain;
   const usedPl=new Set(),plResults=[];
   for(const[,p]of deck){if(!usedPl.has(p)){usedPl.add(p);const prev=acc.plProg[p]||{lv:1,exp:0},r=applyExp(prev,plExpGain);acc.plProg[p]={lv:r.lv,exp:r.exp};plResults.push({id:p,name:PL[p][1]+'・'+PL[p][0],beforeLv:prev.lv,afterLv:r.lv,exp:r.exp,need:reqExpForLevel(r.lv),gainedLv:r.gainedLv,expGain:plExpGain})}}
-  const msResults=[...new Set(deck.map(([m])=>m))].map(m=>{const info=acc.msMat[m]||{mat:0,tune:0};return{id:m,name:MS[m][0],tune:info.tune,mat:info.mat}});
-  const enDeck=(lastEnemyDeck.length===5?lastEnemyDeck:DEFAULT_DECK).map(x=>[...x]),enUnits=Array.isArray(lastEnemyMeta?.units)&&lastEnemyMeta.units.length===5?lastEnemyMeta.units.map(u=>({...u})):enDeck.map(([msId,plId])=>({ms:msId,pl:plId,msTune:1,plLv:1}));
-  acc.matches.unshift({at:new Date().toLocaleString('ja-JP'),mode:gameMode,res,myHp:a,enHp:b,pExpGain,goldGain,silverGain,lucky,myDeck:cloneDeck(deck),enemyDeck:enDeck,enemyPlayerLv:lastEnemyMeta?.playerLv||1,enemyUnits:enUnits});
+  const msResults=[...new Set(deck.map(([m])=>m))].map(m=>{const info=acc.msMat[m]||{mat:0,tune:MIN_TUNE};return{id:m,name:MS[m][0],tune:Math.max(MIN_TUNE,info.tune),mat:info.mat}});
+  acc.matches.unshift({at:new Date().toLocaleString('ja-JP'),mode:gameMode,rewardPct,res,myHp:a,enHp:b,pExpGain,goldGain,silverGain,lucky,myDeck:cloneDeck(deck),enemyDeck:enDeck,enemyPlayerLv:lastEnemyMeta?.playerLv||1,enemyUnits:enUnits});
   acc.matches=acc.matches.slice(0,30);acc.activeSlot=activeSlot;acc.slots[activeSlot].deck=cloneDeck(deck);acc.deck=cloneDeck(deck);currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);
-  return{res,myHp:a,enHp:b,pExpGain,goldGain,silverGain,lucky,playerBeforeLv:pBeforeLv,playerLv:acc.playerLv,playerExp:acc.playerExp,playerNeed:reqExpForLevel(acc.playerLv),gainedLv:pRes.gainedLv,msResults,plResults};
+  return{res,rewardPct,myHp:a,enHp:b,pExpGain,goldGain,silverGain,lucky,playerBeforeLv:pBeforeLv,playerLv:acc.playerLv,playerExp:acc.playerExp,playerNeed:reqExpForLevel(acc.playerLv),gainedLv:pRes.gainedLv,msResults,plResults};
 }
 function openExpResult(expInfo){
   if(!expInfo)return;
   const label=expInfo.res==='WIN'?'勝利':expInfo.res==='LOSE'?'敗北':'引き分け',luckyBadge=expInfo.lucky?'<span class="lucky-tag">★100倍 LUCKY!★</span>':'';
+  const lvBadge=gameMode==='random'?` (報酬${expInfo.rewardPct}%)`:'';
   $('exp-box').classList.toggle('lucky',!!expInfo.lucky);$('exp-banner').classList.toggle('lucky',!!expInfo.lucky);
-  $('exp-banner').innerHTML=`${label} (計${expInfo.myHp}-${expInfo.enHp}) ／ +${expInfo.pExpGain} EXP ／ +${expInfo.goldGain}G ／ +${expInfo.silverGain}S${luckyBadge}`;
+  $('exp-banner').innerHTML=`${label}${lvBadge} (計${expInfo.myHp}-${expInfo.enHp}) ／ +${expInfo.pExpGain} EXP ／ +${expInfo.goldGain}G ／ +${expInfo.silverGain}S${luckyBadge}`;
   const pPct=expInfo.playerLv>=MAX_LV?100:Math.min(100,expInfo.playerExp/expInfo.playerNeed*100),pBadge=expInfo.gainedLv>0?`<span class="lv-up-badge">Lv.UP!</span>`:'';
   const pHtml=`<div class="exp-grid"><div class="exp-row full"><div class="exp-row-top"><span>${escapeHtml(currentUser)}（Lv.${expInfo.playerBeforeLv}→Lv.${expInfo.playerLv}）${pBadge}</span><span class="exp-gain">+${expInfo.pExpGain} EXP (${expInfo.playerLv>=MAX_LV?'MAX':expInfo.playerExp+'/'+expInfo.playerNeed})</span></div><div class="exp-meter"><i style="width:${pPct}%"></i></div></div></div>`;
   const plHtml=`<div class="exp-sec-title">出撃PL（Lv育成）</div><div class="exp-grid">${(expInfo.plResults||[]).map(it=>{const pct=it.afterLv>=MAX_LV?100:Math.min(100,it.exp/it.need*100),badge=it.gainedLv>0?`<span class="lv-up-badge">UP</span>`:'';return`<div class="exp-row"><div class="exp-thumb">${artLabel(1,it.id)}${artImg(1,it.id)}</div><div class="exp-row-main"><div class="exp-row-top"><span>${escapeHtml(it.name)} ${it.beforeLv}→${it.afterLv}${badge}</span><span class="exp-gain">+${it.expGain}</span></div><div class="exp-meter"><i style="width:${pct}%"></i></div></div></div>`}).join('')}</div>`;
@@ -512,7 +528,7 @@ $('rematch-exp').onclick=()=>{$('exp-modal').classList.remove('open');start()};$
 function openHistory(){
   const acc=normalizeAccount(loadAccounts()[currentUser]),ms=acc.matches||[],wins=ms.filter(x=>x.res==='WIN').length,losses=ms.filter(x=>x.res==='LOSE').length,draws=ms.filter(x=>x.res==='DRAW').length;
   $('hist-summary').textContent=`${currentUser}（Lv.${acc.playerLv}／${acc.gold}G／${acc.silver}S）：${wins}勝 ${losses}敗 ${draws}分（勝率 ${ms.length?Math.round(wins/ms.length*100):0}%／全${ms.length}戦）`;
-  $('hist-list').innerHTML=ms.length?ms.map((m,idx)=>{const cls=m.res==='WIN'?'badge-win':m.res==='LOSE'?'badge-lose':'badge-draw',label=m.res==='WIN'?'勝利':m.res==='LOSE'?'敗北':'引き分け',luckyTag=m.lucky?'<span class="lucky-tag">100x</span>':'',modeTag=m.mode==='story'?'[ストーリー]':'[ランダム]';const units=Array.isArray(m.enemyUnits)&&m.enemyUnits.length===5?m.enemyUnits:(m.enemyDeck||[]).map(([msId,plId])=>({ms:msId,pl:plId,msTune:1,plLv:1}));const lines=units.map((u,i)=>`<div>#${i+1} ${escapeHtml((PL[u.pl]||PL[0])[1])} / ${escapeHtml((MS[u.ms]||MS[0])[0])}(Lv.${u.msTune||0}) + ${escapeHtml((PL[u.pl]||PL[0])[1]+'・'+(PL[u.pl]||PL[0])[0])}(Lv.${u.plLv||1}) (C${price([u.ms||0,u.pl||0])})</div>`).join('');return`<div class="match-card"><div class="match-top"><span class="${cls}">${modeTag} ${label} ${m.myHp} - ${m.enHp} (+${m.goldGain||0}G / +${m.silverGain||0}S)${luckyTag}</span><span>${escapeHtml(m.at||'')}</span></div><div class="match-sub">相手プレイヤー Lv.${m.enemyPlayerLv||1}</div><div class="enemy-list"><b>相手デッキ：</b>${lines}</div><div class="match-actions"><button type="button" data-copy="${idx}">この相手デッキを現在スロットに反映</button></div></div>`}).join(''):'<p style="font-size:12px">まだ対戦履歴がありません。1戦終えると記録されます。</p>';
+  $('hist-list').innerHTML=ms.length?ms.map((m,idx)=>{const cls=m.res==='WIN'?'badge-win':m.res==='LOSE'?'badge-lose':'badge-draw',label=m.res==='WIN'?'勝利':m.res==='LOSE'?'敗北':'引き分け',luckyTag=m.lucky?'<span class="lucky-tag">100x</span>':'',modeTag=m.mode==='story'?'[ストーリー]':`[ランダム ${m.rewardPct||100}%]`;const units=Array.isArray(m.enemyUnits)&&m.enemyUnits.length===5?m.enemyUnits:(m.enemyDeck||[]).map(([msId,plId])=>({ms:msId,pl:plId,msTune:MIN_TUNE,plLv:1}));const lines=units.map((u,i)=>`<div>#${i+1} ${escapeHtml((PL[u.pl]||PL[0])[1])} / ${escapeHtml((MS[u.ms]||MS[0])[0])}(Lv.${Math.max(MIN_TUNE,u.msTune||MIN_TUNE)}) + ${escapeHtml((PL[u.pl]||PL[0])[1]+'・'+(PL[u.pl]||PL[0])[0])}(Lv.${u.plLv||1}) (C${price([u.ms||0,u.pl||0])})</div>`).join('');return`<div class="match-card"><div class="match-top"><span class="${cls}">${modeTag} ${label} ${m.myHp} - ${m.enHp} (+${m.goldGain||0}G / +${m.silverGain||0}S)${luckyTag}</span><span>${escapeHtml(m.at||'')}</span></div><div class="match-sub">相手プレイヤー Lv.${m.enemyPlayerLv||1}</div><div class="enemy-list"><b>相手デッキ：</b>${lines}</div><div class="match-actions"><button type="button" data-copy="${idx}">この相手デッキを現在スロットに反映</button></div></div>`}).join(''):'<p style="font-size:12px">まだ対戦履歴がありません。1戦終えると記録されます。</p>';
   $('hist-modal').classList.add('open');
 }
 $('open-hist').onclick=openHistory;$('close-hist').onclick=()=>$('hist-modal').classList.remove('open');$('hist-modal').onclick=e=>{if(e.target===$('hist-modal'))$('hist-modal').classList.remove('open')};$('hist-list').onclick=e=>{const btn=e.target.closest('[data-copy]');if(!btn)return;const target=normalizeAccount(loadAccounts()[currentUser]).matches?.[+btn.getAttribute('data-copy')];if(!target||!validDeck(target.enemyDeck))return;deck=cloneDeck(target.enemyDeck);persistCurrentDeck();pick=0;editor();$('hist-modal').classList.remove('open')};
