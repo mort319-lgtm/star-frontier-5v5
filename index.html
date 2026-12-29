@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.50-guard-50stages-randlv
+  Version: v0.9.51-guard-retaliation
   Updated: 2026-12-29
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.50)</title>
+<title>星界戦線 5対5 (v0.9.51)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -173,7 +173,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">全50ステージ（1-1〜5-10）。各X-10にLLボス出現。ランダム対戦はクリア数基準で-5〜0変動。防衛効果はエリア連動。</p></details>
+  <details><summary>遊び方</summary><p id="msg">全50ステージ（1-1〜5-10）。各X-10にLLボス出現。防衛は効果範囲内の拠点・戦艦が攻撃されると攻撃元MSへターゲットを向けます。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -210,7 +210,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.50-guard-50stages-randlv';
+const APP_VERSION = 'v0.9.51-guard-retaliation';
 const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
@@ -299,7 +299,6 @@ function getUnitHead(msIndex){
 }
 for(let i=0;i<MS.length;i++) getUnitHead(i);
 
-// ストーリー全50ステージ（1-1〜5-10, 1レベルずつ上昇, 各X-10にLLボス1体）
 const STORY_STAGES=Array.from({length:50},(_,idx)=>{
   const chap=Math.floor(idx/10)+1;
   const sub=(idx%10)+1;
@@ -315,13 +314,7 @@ const STORY_STAGES=Array.from({length:50},(_,idx)=>{
           ? [[11,0],[9,5],[10,3],[7,10],[8,2]]
           : [[12,5],[11,0],[10,3],[9,8],[7,10]];
   const deck=isBoss?[[13,11],...baseDeck.slice(1)]:baseDeck.map(x=>[...x]);
-  return{
-    name:`${chap}-${sub}：${isBoss?`巨神要塞戦(Lv.${lv})`:`宙域防衛線(Lv.${lv})`}`,
-    enemyLv:lv,
-    enemyTune:lv,
-    isBoss,
-    deck
-  };
+  return{name:`${chap}-${sub}：${isBoss?`巨神要塞戦(Lv.${lv})`:`宙域防衛線(Lv.${lv})`}`,enemyLv:lv,enemyTune:lv,isBoss,deck};
 });
 
 const MAX_LV=100, MIN_TUNE=1, MAX_TUNE=100, LUCKY_RATE=0.10, LUCKY_MULT=100, UNIT_DMG_SCALE=0.145, BASE_DMG_SCALE=0.072;
@@ -435,7 +428,7 @@ function buildEnemyDeck(){
   candidates.sort((a,b)=>b.score-a.score);
   const pickedDeck=candidates[Math.floor(Math.random()*Math.min(5,candidates.length))].deck;
   const baseLv=getRandomBaseLv(currentAccount);
-  const delta=-Math.floor(Math.random()*6); // -5 〜 0
+  const delta=-Math.floor(Math.random()*6);
   const enemyPlayerLv=Math.max(1,Math.min(MAX_LV,baseLv+delta));
   lastEnemyMeta={playerLv:enemyPlayerLv,isStory:false,units:pickedDeck.map(([m,p])=>({ms:m,pl:p,msTune:Math.max(MIN_TUNE,Math.min(MAX_TUNE,enemyPlayerLv)),plLv:Math.max(1,Math.min(MAX_LV,enemyPlayerLv))}))};
   return pickedDeck;
@@ -608,6 +601,14 @@ const adv=(a,b)=>R[a.t]==='殲滅'&&R[b.t]==='防衛'?1.5:1;
 const guard=(team,targetPos)=>U.some(d=>d.team===team&&!d.down&&!d.launch&&R[d.t]==='防衛'&&canGuardTarget(d,targetPos))?.2:1;
 const zone=(t,p)=>(t?p.y<=260:p.y>=260)||P.some(b=>b.team!==t&&b.hp<=0&&Math.hypot(b.x-p.x,b.y-p.y)<=60);
 
+function notifyDefendersOnBaseHit(defenderTeam,basePos,attacker){
+  if(!attacker||attacker.down||attacker.launch||attacker.team===defenderTeam)return;
+  for(const d of U){
+    if(d.team!==defenderTeam||d.down||d.launch||R[d.t]!=='防衛'||d.moveLane)continue;
+    if(canGuardTarget(d,basePos)){d.lock=attacker;d.aggro=true}
+  }
+}
+
 function getDefenseAnchor(u){const post=P.find(b=>b.team===u.team&&b.hp>0&&+(b.x>180)===u.lane);return post?{x:post.x,y:post.y,radius:82}:{x:180,y:u.team?18:502,radius:102}}
 function clampDefenseTarget(u,to){const anchor=getDefenseAnchor(u),dx=to.x-anchor.x,dy=to.y-anchor.y,d=Math.hypot(dx,dy);return d<=anchor.radius?to:{x:anchor.x+dx/d*anchor.radius,y:anchor.y+dy/d*anchor.radius}}
 function withinDefenseLeash(u,target){const anchor=getDefenseAnchor(u);return Math.hypot(target.x-anchor.x,target.y-anchor.y)<=anchor.radius+8}
@@ -647,8 +648,8 @@ function targets(u){
   };
 }
 const canHit=u=>{const t=targets(u);return t.f.length>0||t.p.length>0||t.m};
-function special(team,u){if(over||ending||gauge[team]<2||u.down||u.launch||!canHit(u))return;const{f,p,m,by}=targets(u),pow=TYPES[u.t][7],line=(x,y)=>fx.push({a:u,x,y,l:.5,w:6,team});gauge[team]-=2;f.forEach(v=>{hurt(v,pow*adv(u,v),u);line(v.x,v.y)});p.forEach(b=>{b.hp=Math.max(0,b.hp-Math.round(pow*BASE_DMG_SCALE*guard(b.team,b)*siegeAdv(u)));checkPostBreak(b);line(b.x,b.y)});if(m){const mPos={x:180,y:by};bases[1-team]=Math.max(0,bases[1-team]-Math.round(pow*BASE_DMG_SCALE*guard(1-team,mPos)*siegeAdv(u)));line(u.x,by)}triggerShipBreaks()}
-function validLock(u){const v=u.lock;if(!v||v.down||v.launch||v.team===u.team)return false;if(R[u.t]==='防衛'&&!withinDefenseLeash(u,v))return false;if(u.aggro)return true;return canScanArea(u,v)}
+function special(team,u){if(over||ending||gauge[team]<2||u.down||u.launch||!canHit(u))return;const{f,p,m,by}=targets(u),pow=TYPES[u.t][7],line=(x,y)=>fx.push({a:u,x,y,l:.5,w:6,team});gauge[team]-=2;f.forEach(v=>{hurt(v,pow*adv(u,v),u);line(v.x,v.y)});p.forEach(b=>{b.hp=Math.max(0,b.hp-Math.round(pow*BASE_DMG_SCALE*guard(b.team,b)*siegeAdv(u)));notifyDefendersOnBaseHit(b.team,b,u);checkPostBreak(b);line(b.x,b.y)});if(m){const mPos={x:180,y:by};bases[1-team]=Math.max(0,bases[1-team]-Math.round(pow*BASE_DMG_SCALE*guard(1-team,mPos)*siegeAdv(u)));notifyDefendersOnBaseHit(1-team,mPos,u);line(u.x,by)}triggerShipBreaks()}
+function validLock(u){const v=u.lock;if(!v||v.down||v.launch||v.team===u.team)return false;if(R[u.t]==='防衛')return u.aggro||withinDefenseLeash(u,v);if(u.aggro)return true;return canScanArea(u,v)}
 
 function autoPlayerAi(){
   const waiting=U.filter(u=>!u.team&&u.down===-1).sort((a,b)=>C[a.t]-C[b.t]);
@@ -689,7 +690,7 @@ function ai(){
     const p=P.find(p=>p.team!==t&&p.hp>0&&+(p.x>180)===u.lane),side=t?-1:1,baseX=(u.lane?270:90)+spreadX;
     let to=p?{x:p.x+spreadX,y:p.y+side*(T[8]?32:r*.8)}:{x:baseX,y:T[8]?(t?485:35):(t?502-r*.8:18+r*.8)};
     if(R[u.t]==='殲滅'){if(!u.lock){const f=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&canScanArea(u,v)).sort((a,b)=>edgeDist(u,a)-edgeDist(u,b))[0];if(f){u.lock=f;u.aggro=false}}if(u.lock)to=keep(u,u.lock,T)}
-    else if(R[u.t]==='防衛'){const anchor=getDefenseAnchor(u);if(!u.lock){const e=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&withinDefenseLeash(u,v)&&canScanArea(u,v)).sort((x,y)=>edgeDist(u,x)-edgeDist(u,y))[0];if(e){u.lock=e;u.aggro=false}}to=u.lock?clampDefenseTarget(u,keep(u,u.lock,T)):{x:anchor.x+spreadX*.5,y:anchor.y-side*22}}
+    else if(R[u.t]==='防衛'){const anchor=getDefenseAnchor(u);if(!u.lock){const e=U.filter(v=>v.team!==t&&!v.down&&!v.launch&&withinDefenseLeash(u,v)&&canScanArea(u,v)).sort((x,y)=>edgeDist(u,x)-edgeDist(u,y))[0];if(e){u.lock=e;u.aggro=false}}to=u.lock?(u.aggro?keep(u,u.lock,T):clampDefenseTarget(u,keep(u,u.lock,T))):{x:anchor.x+spreadX*.5,y:anchor.y-side*22}}
     u.tx=to.x;u.ty=to.y;
   });
 }
@@ -714,17 +715,17 @@ function step(dt){
         ty=post?(post.y+(u.team?24:-24)):homeY;
         if(Math.hypot(tx-u.x,ty-u.y)<30)u.moveLane=false;
       }
-      else if(R[u.t]==='防衛'){const clamped=clampDefenseTarget(u,{x:tx,y:ty});tx=clamped.x;ty=clamped.y}
+      else if(R[u.t]==='防衛'){const clamped=u.aggro?{x:tx,y:ty}:clampDefenseTarget(u,{x:tx,y:ty});tx=clamped.x;ty=clamped.y}
       else if(!u.aggro){const switching=band(u)&&+(u.x>180)!==u.lane;if(switching){tx=u.x<180?Math.max(u.x,125):Math.min(u.x,235);ty=homeY}else{const enter=band(u)||(u.y<=100&&u.ty>100)||(u.y>=420&&u.ty<420);if(enter){tx=Math.max(lo,Math.min(hi,tx));if(u.x<lo||u.x>hi)ty=u.y}}}
       const d=Math.hypot(tx-u.x,ty-u.y);if(d>2.5){const m=Math.min(d,(u.moveLane?spdPx*1.65:spdPx)*dt);u.x+=(tx-u.x)/d*m;u.y+=(ty-u.y)/d*m}
       u.x=Math.max(16,Math.min(344,u.x));u.y=Math.max(24,Math.min(488,u.y));
-      if(R[u.t]==='防衛'&&!u.moveLane){const clampedPos=clampDefenseTarget(u,{x:u.x,y:u.y});u.x=clampedPos.x;u.y=clampedPos.y}
+      if(R[u.t]==='防衛'&&!u.moveLane&&!u.aggro){const clampedPos=clampDefenseTarget(u,{x:u.x,y:u.y});u.x=clampedPos.x;u.y=clampedPos.y}
       u.cool-=dt;if(u.cool>0)continue;if(!validLock(u)){u.lock=null;u.aggro=false}
       let f=null;if(R[u.t]!=='制圧'){if(u.lock){if(u.aggro||canScanArea(u,u.lock))f=u.lock}else{const near=U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&(R[u.t]!=='防衛'||withinDefenseLeash(u,v))&&canScanArea(u,v)).sort((a,b)=>edgeDist(u,a)-edgeDist(u,b))[0];if(near){u.lock=near;u.aggro=false;f=near}}}
       const by=u.team?502:18,s=P.find(p=>p.team!==u.team&&p.hp>0&&canScanArea(u,p)&&edgeDistToPoint(u,p,18)<=r),isAoe=T[15]==='aoe'&&T[13]>=25;
       if(f&&edgeDist(u,f)<=r){const baseD=(edgeDist(u,f)<=38?T[4]:T[3])*adv(u,f);hurt(f,baseD,u);if(isAoe)for(const sub of U)if(sub!==f&&sub.team!==u.team&&!sub.down&&!sub.launch&&edgeDist(f,sub)<=64)hurt(sub,baseD*.72,u);fx.push({a:u,x:f.x,y:f.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.42,Math.min(1.25,115/spdPx))}
-      else if(s){const baseD=(edgeDistToPoint(u,s,18)<=46?T[4]:T[3])*guard(s.team,s)*siegeAdv(u);s.hp=Math.max(0,s.hp-Math.round(baseD*BASE_DMG_SCALE));checkPostBreak(s);if(isAoe)for(const sub of U)if(sub.team!==u.team&&!sub.down&&!sub.launch&&edgeDistToPoint(sub,s,18)<=64)hurt(sub,baseD*.6,u);fx.push({a:u,x:s.x,y:s.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.42,Math.min(1.25,115/spdPx))}
-      else if(canScanArea(u,{x:180,y:by})&&edgeDistToPoint(u,{x:180,y:by},26)<=r){const mPos={x:180,y:by};bases[1-u.team]=Math.max(0,bases[1-u.team]-Math.round((edgeDistToPoint(u,mPos,26)<=46?T[4]:T[3])*BASE_DMG_SCALE*guard(1-u.team,mPos)*siegeAdv(u)));triggerShipBreaks();fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});u.cool=Math.max(.42,Math.min(1.25,115/spdPx))}
+      else if(s){const baseD=(edgeDistToPoint(u,s,18)<=46?T[4]:T[3])*guard(s.team,s)*siegeAdv(u);s.hp=Math.max(0,s.hp-Math.round(baseD*BASE_DMG_SCALE));notifyDefendersOnBaseHit(s.team,s,u);checkPostBreak(s);if(isAoe)for(const sub of U)if(sub.team!==u.team&&!sub.down&&!sub.launch&&edgeDistToPoint(sub,s,18)<=64)hurt(sub,baseD*.6,u);fx.push({a:u,x:s.x,y:s.y,l:.15,w:isAoe?3.5:2,team:u.team});u.cool=Math.max(.42,Math.min(1.25,115/spdPx))}
+      else if(canScanArea(u,{x:180,y:by})&&edgeDistToPoint(u,{x:180,y:by},26)<=r){const mPos={x:180,y:by};bases[1-u.team]=Math.max(0,bases[1-u.team]-Math.round((edgeDistToPoint(u,mPos,26)<=46?T[4]:T[3])*BASE_DMG_SCALE*guard(1-u.team,mPos)*siegeAdv(u)));notifyDefendersOnBaseHit(1-u.team,mPos,u);triggerShipBreaks();fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});u.cool=Math.max(.42,Math.min(1.25,115/spdPx))}
     }
     const A=U.filter(u=>!u.down&&!u.launch),maxPush=220*dt;
     for(let i=0;i<A.length;i++){const a=A[i],rA=unitRadius(a);for(let j=i+1;j<A.length;j++){const b=A[j],rB=unitRadius(b);if(!sees(a,b))continue;const minGap=rA+rB+8;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=minGap)continue;if(!d){dx=1;dy=0;d=1}const push=Math.min(maxPush,(minGap-d)*.55)/d;if(!a.moveLane){a.x-=dx*push;a.y-=dy*push}if(!b.moveLane){b.x+=dx*push;b.y+=dy*push}}}
