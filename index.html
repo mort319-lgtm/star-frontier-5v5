@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.45-unit-dmg-2x
+  Version: v0.9.46-auto-battle
   Updated: 2026-12-29
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.45)</title>
+<title>星界戦線 5対5 (v0.9.46)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -28,13 +28,18 @@ body{
   user-select:none;-webkit-user-select:none;position:relative;
   padding-top:max(2px,env(safe-area-inset-top,0px));padding-bottom:max(2px,env(safe-area-inset-bottom,0px));
 }
-#hud{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:5px;padding:2px 4px;font-weight:800;font-size:12px;flex-shrink:0;font-variant-numeric:tabular-nums}
-#hud .side{position:relative;overflow:hidden;padding:5px 9px;border-radius:8px;background:var(--panel);border:1px solid rgba(128,128,128,.28);display:flex;justify-content:space-between;align-items:center;gap:4px}
+#hud{display:grid;grid-template-columns:1fr auto auto 1fr;align-items:center;gap:4px;padding:2px 4px;font-weight:800;font-size:12px;flex-shrink:0;font-variant-numeric:tabular-nums}
+#hud .side{position:relative;overflow:hidden;padding:5px 8px;border-radius:8px;background:var(--panel);border:1px solid rgba(128,128,128,.28);display:flex;justify-content:space-between;align-items:center;gap:4px}
 #hud .side .bg-gauge{position:absolute;inset:0 auto 0 0;width:100%;opacity:.28;pointer-events:none;transition:width .12s linear}
 #hud .side.my-side .bg-gauge{background:var(--me)}#hud .side.en-side .bg-gauge{left:auto;right:0;background:#e11d48}#hud .side.en-side{flex-direction:row-reverse}
 #hud .side span:not(.bg-gauge){position:relative;z-index:1}#hud #my{color:var(--me)}#hud #en{color:#e11d48}
-#time{padding:4px 10px;border-radius:999px;background:#0f172a;color:#f8fafc;border:2px solid #38bdf8;font-size:12px;letter-spacing:.03em;box-shadow:0 0 8px rgba(56,189,248,.25);white-space:nowrap}
+#time{padding:4px 8px;border-radius:999px;background:#0f172a;color:#f8fafc;border:2px solid #38bdf8;font-size:12px;letter-spacing:.03em;box-shadow:0 0 8px rgba(56,189,248,.25);white-space:nowrap}
 #time.warn{border-color:#fb7185;background:#4c0519;color:#ffe4e6;box-shadow:0 0 10px rgba(251,113,133,.5)}
+#auto-btn{
+  padding:4px 8px;border-radius:999px;border:2px solid rgba(128,128,128,.45);
+  background:var(--panel);color:var(--ink);font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;
+}
+#auto-btn.on{border-color:var(--ok);background:var(--ok);color:#fff;box-shadow:0 0 8px rgba(22,163,74,.45)}
 canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-radius:6px;display:block}
 #gauge-bar{display:flex;align-items:center;gap:6px;padding:3px 7px;margin:2px 4px 0;background:var(--panel);border-radius:7px;flex-shrink:0;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
 .g-cost{flex:1.15;display:flex;flex-direction:column;gap:1px}.g-cost-top{display:flex;justify-content:space-between;color:var(--me)}
@@ -120,6 +125,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 <div id="hud">
   <div class="side my-side"><span class="bg-gauge" id="my-bar" style="width:100%"></span><span>自軍</span><span id="my">1600</span></div>
   <span id="time">残り 100秒</span>
+  <button type="button" id="auto-btn" aria-pressed="false">AUTO OFF</button>
   <div class="side en-side"><span class="bg-gauge" id="en-bar" style="width:100%"></span><span>敵軍</span><span id="en">1600</span></div>
 </div>
 <canvas id="c" width="360" height="520"></canvas>
@@ -148,7 +154,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">防衛機体は110ms長押し後に左右フリック（14px以上）で反対レーンへ移動。対MSダメージ2倍・対拠点/戦艦ダメージは基準値。</p></details>
+  <details><summary>遊び方</summary><p id="msg">ランダム対戦・ストーリー両方で使えるAUTOボタンを搭載。防衛機体は110ms長押し後に左右フリック（14px以上）で反対レーンへ移動。対MSダメージ2倍・対拠点/戦艦ダメージは基準値。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -185,7 +191,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.45-unit-dmg-2x';
+const APP_VERSION = 'v0.9.46-auto-battle';
 const APP_UPDATED = '2026-12-29';
 
 window.addEventListener('error',e=>{
@@ -301,7 +307,17 @@ function ensureAccount(){
 }
 
 let currentUser=ensureAccount(),currentAccount=normalizeAccount(loadAccounts()[currentUser]),activeSlot=currentAccount.activeSlot,deck=cloneDeck(currentAccount.slots[activeSlot].deck);
-let gameMode='random',storyStageIdx=0,lastEnemyDeck=[],lastEnemyMeta={playerLv:1,units:[]},lastGachaDrops=[],lastGachaMessage='ゴールドで新規MS/素材を獲得し、一覧からシルバー＋素材で強化できます。';
+let gameMode='random',storyStageIdx=0,autoBattle=false,lastEnemyDeck=[],lastEnemyMeta={playerLv:1,units:[]},lastGachaDrops=[],lastGachaMessage='ゴールドで新規MS/素材を獲得し、一覧からシルバー＋素材で強化できます。';
+
+function syncAutoBtn(){
+  const btn=$('auto-btn');
+  if(!btn)return;
+  btn.textContent=autoBattle?'AUTO ON':'AUTO OFF';
+  btn.classList.toggle('on',autoBattle);
+  btn.setAttribute('aria-pressed',autoBattle?'true':'false');
+}
+$('auto-btn').onclick=()=>{autoBattle=!autoBattle;syncAutoBtn()};
+syncAutoBtn();
 
 function syncAccountState(){const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);currentAccount=acc;activeSlot=acc.activeSlot;deck=cloneDeck(acc.slots[activeSlot].deck);accts[currentUser]=acc;saveAccounts(accts);try{localStorage.setItem(CUR_KEY,currentUser)}catch{}}
 function persistCurrentDeck(customName){const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);acc.activeSlot=activeSlot;acc.slots[activeSlot].deck=cloneDeck(deck);if(typeof customName==='string'&&customName.trim())acc.slots[activeSlot].name=customName.trim().slice(0,16);acc.deck=cloneDeck(deck);currentAccount=acc;accts[currentUser]=acc;saveAccounts(accts);try{localStorage.setItem('deck3',JSON.stringify(deck))}catch{}}
@@ -508,8 +524,8 @@ function spawnExplosion(x,y,scale=1,team=0){const sparks=[],count=Math.round(12*
 function triggerShake(mag,dur){shakeMag=Math.max(shakeMag||0,mag);shakeTime=Math.max(shakeTime||0,dur)}
 const cardAnimTimers=new WeakMap();
 function triggerCardMotion(btn,mode){if(!btn)return;const clsList=['flick-left','flick-right','flick-down','flick-deny'];btn.classList.remove(...clsList);void btn.offsetWidth;btn.classList.add(mode==='left'?'flick-left':mode==='right'?'flick-right':mode==='down'?'flick-down':'flick-deny');const prev=cardAnimTimers.get(btn);if(prev)clearTimeout(prev);cardAnimTimers.set(btn,setTimeout(()=>btn.classList.remove(...clsList),220))}
-function unit(t,team,i){const x=50+i*65,y=team?70:450;return{t,team,i,x,y,tx:x,ty:y,hp:TYPES[t][2],sp:0,down:-1,cool:0,lane:i===2?(Math.random()<.5?0:1):+(i>2),lock:null,aggro:false,moveLane:false,launch:null,summonUsed:false}}
-function start(){setup();cost=[10,10];U=[];P=[0,1].flatMap(team=>[65,295].map(x=>({x,y:team?135:385,team,hp:300,cool:0,broken:false})));for(let i=0;i<5;i++)U.push(unit(i,0,i),unit(i+5,1,i));bases=[1000,1000];baseCool=[0,0];shipDestroyed=[false,false];time=100;held=false;gauge=[0,0];sel=-1;fx=[];explosions=[];shakeTime=0;shakeMag=0;think=0;healTick=0;over=false;ending=false;endTimer=0;slowMo=1;recorded=false;$('exp-modal').classList.remove('open');$('ov').style.display='none';last=performance.now();cards();requestAnimationFrame(loop)}
+function unit(t,team,i){const x=50+i*65,y=team?70:450;return{t,team,i,x,y,tx:x,ty:y,hp:TYPES[t][2],sp:0,down:-1,cool:0,lane:i===2?(Math.random()<.5?0:1):+(i>2),lock:null,aggro:false,moveLane:false,launch:null,summonUsed:false,sw:999}}
+function start(){setup();cost=[10,10];U=[];P=[0,1].flatMap(team=>[65,295].map(x=>({x,y:team?135:385,team,hp:300,cool:0,broken:false})));for(let i=0;i<5;i++)U.push(unit(i,0,i),unit(i+5,1,i));bases=[1000,1000];baseCool=[0,0];shipDestroyed=[false,false];time=100;held=false;gauge=[0,0];sel=-1;fx=[];explosions=[];shakeTime=0;shakeMag=0;think=0;healTick=0;over=false;ending=false;endTimer=0;slowMo=1;recorded=false;$('exp-modal').classList.remove('open');$('ov').style.display='none';syncAutoBtn();last=performance.now();cards();requestAnimationFrame(loop)}
 const mine=i=>U.find(u=>!u.team&&u.i===i),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const band=a=>a.y>100&&a.y<420,sees=(a,b)=>!(band(a)&&band(b)&&(a.x<180)!==(b.x<180));
 const mainRange=u=>rangePx(TYPES[u.t][5]);
@@ -561,6 +577,35 @@ const canHit=u=>{const t=targets(u);return t.f.length>0||t.p.length>0||t.m};
 function special(team,u){if(over||ending||gauge[team]<2||u.down||u.launch||!canHit(u))return;const{f,p,m,by}=targets(u),pow=TYPES[u.t][7],line=(x,y)=>fx.push({a:u,x,y,l:.5,w:6,team});gauge[team]-=2;f.forEach(v=>{hurt(v,pow*adv(u,v),u);line(v.x,v.y)});p.forEach(b=>{b.hp=Math.max(0,b.hp-Math.round(pow*BASE_DMG_SCALE*guard(b.team,d=>edgeDistToPoint(d,b,18)<90)*siegeAdv(u)));checkPostBreak(b);line(b.x,b.y)});if(m){bases[1-team]=Math.max(0,bases[1-team]-Math.round(pow*BASE_DMG_SCALE*guard(1-team,d=>Math.abs(d.y-by)<90)*siegeAdv(u)));line(u.x,by)}triggerShipBreaks()}
 function validLock(u){const v=u.lock;if(!v||v.down||v.launch||v.team===u.team)return false;if(R[u.t]==='防衛'&&!withinDefenseLeash(u,v))return false;if(u.aggro)return true;return canScanArea(u,v)}
 
+function autoPlayerAi(){
+  const waiting=U.filter(u=>!u.team&&u.down===-1).sort((a,b)=>C[a.t]-C[b.t]);
+  for(const u of waiting){
+    if(cost[0]<C[u.t])break;
+    const lane=u.i%2;
+    const brokenEn=P.filter(b=>b.team===1&&b.hp<=0);
+    let targetPos;
+    if(R[u.t]==='防衛'){
+      const ownPost=P.find(b=>b.team===0&&b.hp>0&&+(b.x>180)===lane);
+      targetPos=ownPost?{x:ownPost.x,y:ownPost.y-22}:{x:lane?290:70,y:455};
+    }else if(brokenEn.length&&Math.random()<.5){
+      const b=brokenEn[Math.floor(Math.random()*brokenEn.length)];
+      targetPos={x:b.x+(Math.random()-.5)*40,y:Math.max(40,b.y-25)};
+    }else{
+      targetPos={x:(lane?265:95)+(Math.random()-.5)*36,y:310+Math.random()*120};
+    }
+    if(deploy(u,targetPos))sel=-1;
+  }
+  U.filter(u=>!u.team&&!u.down&&!u.launch).forEach(u=>{
+    special(0,u);
+    if(R[u.t]==='防衛'&&!(time>u.sw)){
+      const cnt=l=>U.filter(v=>v.team===1&&!v.down&&!v.launch&&v.y>260&&+(v.x>180)===l).length;
+      if(cost[0]>=3&&cnt(1-u.lane)>cnt(u.lane)){
+        cost[0]-=3;u.lane=1-u.lane;u.lock=null;u.aggro=false;u.moveLane=true;u.sw=time-8;
+      }
+    }
+  });
+}
+
 function ai(){
   const w=U.filter(u=>u.team&&u.down===-1);if(w.length)deploy(w[Math.random()*w.length|0]);
   U.filter(u=>!u.down&&!u.launch).forEach(u=>{
@@ -579,7 +624,7 @@ function beginEndSequence(reason){if(ending||over)return;ending=true;sel=-1;if(r
 
 function step(dt){
   if(!ending){
-    time-=dt;think-=dt;healTick-=dt;if(think<=0){ai();think=.25}
+    time-=dt;think-=dt;healTick-=dt;if(think<=0){if(autoBattle)autoPlayerAi();ai();think=.25}
     const costMul=TYPES.slice(0,5).some((T,i)=>!mine(i).down&&T[16]==='cost_regen'&&T[14]>=30)?1.12:1;
     for(const t of[0,1]){gauge[t]=Math.min(5,gauge[t]+dt/.8/20);cost[t]=Math.min(25,cost[t]+(dt/.8/2)*(t===0?costMul:1))}
     if(healTick<=0){healTick=3;for(const u of U){if(u.down||u.launch)continue;const T=TYPES[u.t];if(T[15]==='heal'&&T[13]>=25){for(const ally of U){if(ally.team===u.team&&!ally.down&&!ally.launch&&edgeDist(u,ally)<=85)ally.hp=Math.min(TYPES[ally.t][2],ally.hp+Math.round(TYPES[ally.t][2]*.08))}fx.push({a:u,x:u.x+16,y:u.y,l:.25,w:2,team:u.team})}}}
@@ -623,7 +668,7 @@ function finishEnd(){
   const myTotal=shipKO?(bases[0]<=0?0:getTotalDefenseHp(0)):getTotalDefenseHp(0);
   const enTotal=shipKO?(bases[1]<=0?0:getTotalDefenseHp(1)):getTotalDefenseHp(1);
   const expInfo=!recorded?(recorded=true,recordMatch(myTotal,enTotal)):null;
-  const resText=(myTotal===enTotal?'引き分け':myTotal>enTotal?'勝利':'敗北')+' '+myTotal+' - '+enTotal;
+  const resText=(myTotal===enTotal?'引き分け':myTotal>enTotal?'勝利':'敗北')+'　'+myTotal+' - '+enTotal;
   $('title').textContent=expInfo?(resText+(expInfo.lucky?' ★100倍LUCKY!★':'')+'  (+'+expInfo.pExpGain+' EXP / +'+expInfo.goldGain+'G / +'+expInfo.silverGain+'S)'):resText;
   $('go').textContent='このデッキで対戦する';editor();openExpResult(expInfo);
 }
@@ -686,7 +731,7 @@ function renderGaugeHud(){
   $('time').textContent='残り '+sec+'秒';$('time').classList.toggle('warn',sec<=15);
   $('cost-txt').textContent=cVal.toFixed(1)+' / 25';$('cost-fill').style.width=Math.min(100,cVal/25*100)+'%';
   $('sp-txt').textContent=gVal.toFixed(1)+' / 5';$('sp-pips').innerHTML=[0,1,2,3,4].map(k=>{const fill=Math.max(0,Math.min(1,gVal-k))*100,ready=gVal>=2&&k<(gVal|0);return'<span class="'+(ready?'ready':'')+'" style="--fill:'+fill.toFixed(1)+'%"><i></i></span>'}).join('');
-  $('sp-tip').textContent=ending?'撃破演出中':(performance.now()<tipEnd?tip:'下:必殺');
+  $('sp-tip').textContent=ending?'撃破演出中':(performance.now()<tipEnd?tip:(autoBattle?'AUTO稼働中':'下:必殺'));
 }
 function loop(now){
   if(over)return;const rawDt=Math.min(.05,(now-last)/1000)*.8;last=now;step(rawDt*slowMo);draw();renderGaugeHud();
