@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- 星界戦線 5対5 (v0.9.62-l-size-launch-fx) -->
+<!-- 星界戦線 5対5 (v0.9.63-launch-slow-025) -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.62)</title>
+<title>星界戦線 5対5 (v0.9.63)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -47,6 +47,7 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
 .card .c-head{font-size:9px;padding:1px 2px;background:rgba(255,255,255,.55);border-radius:4px;margin:0 2px 2px}
 .card .c-arts{display:flex;flex-direction:column;gap:2px;padding:0 2px}.card .c-art{height:28px;border-radius:4px;overflow:hidden;background:rgba(0,0,0,.18);position:relative;display:flex;align-items:center;justify-content:center;color:#fff;font-size:9px;font-weight:800}
 .card span.st{display:block;white-space:pre-line;min-height:2.4em;line-height:1.25;font-size:9px;padding:2px 1px 1px}
+.card.drag{border-color:var(--me);transform:scale(1.05)}.card.flick-left{transform:translateX(-14px) rotate(-3deg)}.card.flick-right{transform:translateX(14px) rotate(3deg)}.card.flick-down{transform:translateY(12px) scale(.97)}.card.flick-deny{transform:translateX(-5px)}
 .card .hp-bar{display:block;height:5px;background:rgba(0,0,0,.22);margin-top:auto}.card .hp-bar i{display:block;height:100%;background:var(--me)}.card.sp-ready .hp-bar{height:7px;background:#bbf7d0}.card.sp-ready .hp-bar i{background:var(--ok)}
 
 .rar-badge{display:inline-block;padding:0 5px;border-radius:4px;font-size:10px;font-weight:900;line-height:1.3;border:1px solid rgba(0,0,0,.2)}
@@ -156,7 +157,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">全MSはLサイズ統一。出撃中は0.5倍スロー、無敵中は2倍→通常サイズへ縮小。180秒・移動60%・AUTO 3倍速。</p></details>
+  <details><summary>遊び方</summary><p id="msg">全MSはLサイズ統一。出撃中は0.25倍スロー、無敵中は2倍→通常サイズへ縮小。180秒・移動60%・AUTO 3倍速。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -217,8 +218,8 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION='v0.9.62-l-size-launch-fx',MATCH_TIME_SEC=180,MOVE_SPEED_MULT=.6,AUTO_FAST_MULT=3,UNIT_SCALE=.5;
-const LAUNCH_SLOW_MULT=.5,INVULN_DUR=1.0;
+const APP_VERSION='v0.9.63-launch-slow-025',MATCH_TIME_SEC=180,MOVE_SPEED_MULT=.6,AUTO_FAST_MULT=3,UNIT_SCALE=.5;
+const LAUNCH_SLOW_MULT=.25,INVULN_DUR=1.0;
 window.addEventListener('error',e=>{const el=document.getElementById('boot-err');if(el){el.style.display='block';el.textContent='JS Error: '+(e.message||'')+' @ '+(e.lineno||0)}});
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -239,7 +240,7 @@ const unitRadius=u=>BASE_UNIT_RADIUS;
 function drawRadius(u){
   if(u.invuln>0){
     const t=Math.max(0,Math.min(1,u.invuln/INVULN_DUR));
-    return BASE_UNIT_RADIUS*(1+t); // 無敵中: 2倍 → 通常(1倍)へ縮小
+    return BASE_UNIT_RADIUS*(1+t);
   }
   return BASE_UNIT_RADIUS;
 }
@@ -315,7 +316,7 @@ function restoreSparseSave(d){
   const uname=String(d?.u||'').trim().slice(0,16);if(!uname)return null;
   const msMat=normalizeMsMat({});Object.entries(d?.m||{}).forEach(([k,r])=>{if(MS[+k]&&Array.isArray(r))msMat[+k]={tune:Math.max(MIN_TUNE,Math.min(MAX_TUNE,Number(r[0])||MIN_TUNE)),mat:Math.max(0,Number(r[1])||0)}});
   const plProg=normalizePlProgMap({});Object.entries(d?.pl||{}).forEach(([k,r])=>{if(PL[+k]&&Array.isArray(r))plProg[+k]={lv:Math.max(1,Math.min(MAX_LV,Number(r[0])||1)),exp:Math.max(0,Number(r[1])||0)}});
-  const slots=Array.isArray(d?.sl)?d.sl.slice(0,MAX_SLOTS).map((r,i)=>({name:String(r?.[0]||'デッキ'+(i+1)).slice(0,16),deck:validDeck(r?.[1])?cloneDeck(r[1]):cloneDeck(DEFAULT_DECK)})):undefined;
+  const slots=Array.isArray(d?.sl)?d.sl.slice(0,MAX_SLOTS).map((r,i)=>({name:String(r?.[0]||('デッキ'+(i+1))).slice(0,16),deck:validDeck(r?.[1])?cloneDeck(r[1]):cloneDeck(DEFAULT_DECK)})):undefined;
   return{uname,acc:normalizeAccount({pin:d?.p||'',activeSlot:d?.as||0,slots,playerLv:d?.l||1,playerExp:d?.e||0,storyCleared:d?.c||0,gold:d?.g??3,silver:d?.s??120,msOwned:d?.o||[0],msMat,plProg})};
 }
 async function encodeRevivalSpell(name,acc){const body='SF3-r-'+bytesToB64Url(enc.encode(JSON.stringify(buildSparseSave(name,acc))));return body+'-'+spellChecksum4(body)}
@@ -580,7 +581,7 @@ function step(dt){
     }
     const A=U.filter(u=>!u.down&&!u.launch),maxP=220*dt;
     for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j];if(!sees(a,b))continue;const g0=unitRadius(a)+unitRadius(b)+6;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=g0)continue;if(!d){dx=1;d=1}const p=Math.min(maxP,(g0-d)*.55)/d;if(!a.moveLane){a.x-=dx*p;a.y-=dy*p}if(!b.moveLane){b.x+=dx*p;b.y+=dy*p}}
-    A.forEach(a=>{P.forEach(p=>{if(p.hp<=0)return;const g0=unitRadius(a)+20;let dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);if(d>=g0)return;if(!d){dy=a.team?1:-1;d=1}const push=Math.min(maxP,(g0-d)*.5)/d;if(!a.moveLane){a.x+=dx*push;a.y+=dy*push}});a.x=Math.max(16,Math.min(344,a.x));a.y=Math.max(24,Math.min(488,a.y));if(band(a)&&!a.moveLane&&!a.aggro)a.x=a.lane?Math.max(195,a.x):Math.min(165,a.x)});
+    A.forEach(a=>{P.forEach(p=>{if(p.hp<=0)return;const g0=unitRadius(a)+20;let dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);if(d>=g0)continue;if(!d){dy=a.team?1:-1;d=1}const push=Math.min(maxP,(g0-d)*.5)/d;if(!a.moveLane){a.x+=dx*push;a.y+=dy*push}});a.x=Math.max(16,Math.min(344,a.x));a.y=Math.max(24,Math.min(488,a.y));if(band(a)&&!a.moveLane&&!a.aggro)a.x=a.lane?Math.max(195,a.x):Math.min(165,a.x)});
   }
   fx=fx.filter(f=>(f.l-=dt)>0);
   explosions.forEach(ex=>{ex.l-=dt;ex.r=6+(ex.maxR-6)*(1-Math.pow(1-Math.max(0,ex.l)/ex.maxL,2.2));ex.sparks.forEach(sp=>{sp.l-=dt;sp.x+=sp.vx*dt;sp.y+=sp.vy*dt;sp.vx*=Math.pow(.25,dt);sp.vy*=Math.pow(.25,dt)})});
