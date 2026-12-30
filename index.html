@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.59-balance-180s
+  Version: v0.9.60-unit-scale-50
   Updated: 2026-12-30
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.59)</title>
+<title>星界戦線 5対5 (v0.9.60)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -180,7 +180,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">対戦180秒・移動速度60%・AUTO 3倍速。6種類のAUTO戦術・防衛先制迎撃・SF3-r-/SF4.引き継ぎを統合。全50ステージ（1-1〜5-10）。</p></details>
+  <details><summary>遊び方</summary><p id="msg">ユニットサイズ50%・対戦180秒・移動速度60%・AUTO 3倍速。6種類のAUTO戦術・防衛先制迎撃・SF3-r-/SF4.引き継ぎを統合。全50ステージ（1-1〜5-10）。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -260,11 +260,12 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.59-balance-180s';
+const APP_VERSION = 'v0.9.60-unit-scale-50';
 const APP_UPDATED = '2026-12-30';
 const MATCH_TIME_SEC = 180;
 const MOVE_SPEED_MULT = 0.6;
 const AUTO_FAST_MULT = 3;
+const UNIT_SCALE = 0.5;
 
 window.addEventListener('error',e=>{
   const el=document.getElementById('boot-err');
@@ -290,14 +291,14 @@ const MS=[
   ['巨神要塞LL',8,1000,520,420,90,120,260,0,'BOSS_LL','SSR','aoe']
 ];
 const MS_SKILL_TEXT={none:'Lv25: 基礎安定',aoe:'Lv25: 攻撃が範囲化',summon:'Lv25: 出撃時 殲滅機召喚',heal:'Lv25: 周辺味方MS定期回復',siege:'Lv25: 拠点ダメージ+30%'};
-const SIZE_RADIUS={S:10,M:13,L:16.5,LL:20.5,BOSS_LL:30};
+const SIZE_RADIUS={S:10*UNIT_SCALE,M:13*UNIT_SCALE,L:16.5*UNIT_SCALE,LL:20.5*UNIT_SCALE,BOSS_LL:30*UNIT_SCALE};
 const SIZE_RANK={S:1,M:2,L:3,LL:4,BOSS_LL:5};
 const rangePx=r=>24+Math.max(0,Math.min(100,r))*1.15;
-const unitRadius=u=>SIZE_RADIUS[TYPES[u.t][12]]||13;
+const unitRadius=u=>(SIZE_RADIUS[TYPES[u.t][12]]||(13*UNIT_SCALE));
 const edgeDist=(a,b)=>Math.max(0,dist(a,b)-unitRadius(a)-unitRadius(b));
 const edgeDistToPoint=(u,p,rOther=0)=>Math.max(0,dist(u,p)-unitRadius(u)-rOther);
 const want=T=>T[8]?24:rangePx(T[5])*.9;
-const keep=(u,f,T)=>{const d=dist(u,f)||1,w=want(T)+unitRadius(u)+SIZE_RADIUS[T[12]]*.5;return{x:f.x+(u.x-f.x)/d*w,y:f.y+((u.y-f.y)/d||(u.team?-1:1))*w}};
+const keep=(u,f,T)=>{const d=dist(u,f)||1,w=want(T)+unitRadius(u)+(SIZE_RADIUS[T[12]]||(13*UNIT_SCALE))*.5;return{x:f.x+(u.x-f.x)/d*w,y:f.y+((u.y-f.y)/d||(u.team?-1:1))*w}};
 
 function getAreaKey(pos,team){
   const side=pos.x<180?'L':'R',y=pos.y;
@@ -899,7 +900,7 @@ function cards(){
 function pos(e){const r=cv.getBoundingClientRect(),s=Math.min(r.width/360,r.height/520);return{x:(e.clientX-r.left-(r.width-360*s)/2)/s,y:(e.clientY-r.top-(r.height-520*s)/2)/s}}
 cv.onpointerdown=e=>{if(over||ending||sel<0)return;const p=pos(e);if(p.x<0||p.x>360||p.y<0||p.y>520)return;if(deploy(mine(sel),p))sel=-1};
 
-function hurt(v,d,attacker){if(!v||v.down||v.launch)return;v.hp-=Math.round(d*UNIT_DMG_SCALE*(.75+Math.random()*.5));if(v.hp<=0){v.hp=0;v.down=16;v.lock=null;v.aggro=false;v.moveLane=false;v.launch=null;spawnExplosion(v.x,v.y,v.t>=0&&unitRadius(v)>=24?2.2:1,v.team);return}if(attacker&&attacker.team!==v.team&&!attacker.down&&!attacker.launch&&R[v.t]!=='制圧'&&!v.moveLane){if(R[v.t]==='防衛'&&!withinDefenseLeash(v,attacker))return;v.lock=attacker;v.aggro=true}}
+function hurt(v,d,attacker){if(!v||v.down||v.launch)return;v.hp-=Math.round(d*UNIT_DMG_SCALE*(.75+Math.random()*.5));if(v.hp<=0){v.hp=0;v.down=16;v.lock=null;v.aggro=false;v.moveLane=false;v.launch=null;spawnExplosion(v.x,v.y,(v.t>=0&&unitRadius(v)>=12?2.2:1)*UNIT_SCALE/.5,v.team);return}if(attacker&&attacker.team!==v.team&&!attacker.down&&!attacker.launch&&R[v.t]!=='制圧'&&!v.moveLane){if(R[v.t]==='防衛'&&!withinDefenseLeash(v,attacker))return;v.lock=attacker;v.aggro=true}}
 function checkPostBreak(b){if(b.hp<=0&&!b.broken){b.hp=0;b.broken=true;bases[b.team]=Math.max(0,bases[b.team]-150);spawnExplosion(b.x,b.y,1.65,b.team);triggerShake(5,.32)}}
 function triggerShipBreaks(){for(const t of[0,1]){if(bases[t]<=0&&!shipDestroyed[t]){shipDestroyed[t]=true;const sy=t?20:500;[95,145,180,215,265].forEach((sx,idx)=>setTimeout(()=>{if(over)return;spawnExplosion(sx,sy+(Math.random()-.5)*22,2.25,t);triggerShake(9,.45)},idx*80))}}}
 function targets(u){
@@ -986,7 +987,7 @@ function step(dt){
       else if(canScanArea(u,{x:180,y:by})&&edgeDistToPoint(u,{x:180,y:by},26)<=r){const mPos={x:180,y:by};bases[1-u.team]=Math.max(0,bases[1-u.team]-Math.round((edgeDistToPoint(u,mPos,26)<=46?T[4]:T[3])*BASE_DMG_SCALE*guard(1-u.team,mPos)*siegeAdv(u)));notifyDefendersOnBaseHit(1-u.team,mPos,u);triggerShipBreaks();fx.push({a:u,x:u.x,y:by,l:.15,w:2,team:u.team});u.cool=Math.max(.42,Math.min(1.25,115/atkRateSpd))}
     }
     const A=U.filter(u=>!u.down&&!u.launch),maxPush=220*dt;
-    for(let i=0;i<A.length;i++){const a=A[i],rA=unitRadius(a);for(let j=i+1;j<A.length;j++){const b=A[j],rB=unitRadius(b);if(!sees(a,b))continue;const minGap=rA+rB+8;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=minGap)continue;if(!d){dx=1;dy=0;d=1}const push=Math.min(maxPush,(minGap-d)*.55)/d;if(!a.moveLane){a.x-=dx*push;a.y-=dy*push}if(!b.moveLane){b.x+=dx*push;b.y+=dy*push}}}
+    for(let i=0;i<A.length;i++){const a=A[i],rA=unitRadius(a);for(let j=i+1;j<A.length;j++){const b=A[j],rB=unitRadius(b);if(!sees(a,b))continue;const minGap=rA+rB+6;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=minGap)continue;if(!d){dx=1;dy=0;d=1}const push=Math.min(maxPush,(minGap-d)*.55)/d;if(!a.moveLane){a.x-=dx*push;a.y-=dy*push}if(!b.moveLane){b.x+=dx*push;b.y+=dy*push}}}
     for(const a of A){const rA=unitRadius(a);for(const p of P){if(p.hp<=0)continue;const minGap=rA+20;let dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);if(d>=minGap)continue;if(!d){dy=a.team?1:-1;dx=0;d=1}const push=Math.min(maxPush,(minGap-d)*.5)/d;if(!a.moveLane){a.x+=dx*push;a.y+=dy*push}}a.x=Math.max(16,Math.min(344,a.x));a.y=Math.max(24,Math.min(488,a.y));if(band(a)&&!a.moveLane&&!a.aggro)a.x=a.lane?Math.max(195,a.x):Math.min(165,a.x)}
   }
   fx=fx.filter(f=>(f.l-=dt)>0);
@@ -1045,12 +1046,12 @@ function draw(){
   g.textAlign='center';
   for(const u of U){
     if(u.down)continue;const T=TYPES[u.t],s=!u.team&&u.i===sel,role=R[u.t],r=unitRadius(u);
-    if(u.launch){const p=Math.min(1,u.launch.t/u.launch.dur),podR=5+r*p;g.save();g.strokeStyle=teamCol(u.team);g.globalAlpha=.45;g.lineWidth=3;g.beginPath();g.moveTo(u.launch.sx,u.launch.sy);g.lineTo(u.x,u.y);g.stroke();g.globalAlpha=1;g.fillStyle='#fff3b0';g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.fill();g.strokeStyle=teamCol(u.team);g.lineWidth=2.5;g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.stroke();g.restore();continue}
+    if(u.launch){const p=Math.min(1,u.launch.t/u.launch.dur),podR=Math.max(3,(5+r*p)*UNIT_SCALE/.5);g.save();g.strokeStyle=teamCol(u.team);g.globalAlpha=.45;g.lineWidth=2;g.beginPath();g.moveTo(u.launch.sx,u.launch.sy);g.lineTo(u.x,u.y);g.stroke();g.globalAlpha=1;g.fillStyle='#fff3b0';g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.fill();g.strokeStyle=teamCol(u.team);g.lineWidth=2;g.beginPath();g.arc(u.x,u.y,podR,0,Math.PI*2);g.stroke();g.restore();continue}
     if(s){g.strokeStyle='#ffd166';g.lineWidth=1;g.setLineDash([4,4]);g.beginPath();g.arc(u.x,u.y,mainRange(u),0,7);g.moveTo(u.x,u.y);g.lineTo(u.tx,u.ty);g.stroke();g.setLineDash([])}
-    const headCanvas=getUnitHead(T[10]);g.save();g.beginPath();g.arc(u.x,u.y,r,0,Math.PI*2);g.closePath();g.fillStyle=teamCol(u.team);g.fill();if(headCanvas){g.clip();g.drawImage(headCanvas,u.x-r,u.y-r,r*2,r*2)}else{g.fillStyle='#071022';g.font='700 11px system-ui';g.fillText(T[0][0],u.x,u.y+4)}g.restore();
-    g.strokeStyle=u.aggro?'#ffd166':teamCol(u.team);g.lineWidth=u.aggro?3:2.5;g.beginPath();g.arc(u.x,u.y,r,0,Math.PI*2);g.stroke();
-    const badgeW=34,badgeH=12,bx=u.x-badgeW/2,by=u.y+r+2;g.fillStyle=roleBg[role]||'#334155';g.fillRect(bx,by,badgeW,badgeH);g.strokeStyle='#071022';g.lineWidth=1;g.strokeRect(bx,by,badgeW,badgeH);g.font='700 9px system-ui';g.fillStyle='#fff';g.fillText(role,u.x,by+9.5);
-    const barW=Math.max(24,r*2);g.fillStyle='rgba(0,0,0,.65)';g.fillRect(u.x-barW/2,u.y-r-7,barW,4);g.fillStyle='#7ee08a';g.fillRect(u.x-barW/2,u.y-r-7,barW*Math.max(0,u.hp)/T[2],4);
+    const headCanvas=getUnitHead(T[10]);g.save();g.beginPath();g.arc(u.x,u.y,r,0,Math.PI*2);g.closePath();g.fillStyle=teamCol(u.team);g.fill();if(headCanvas){g.clip();g.drawImage(headCanvas,u.x-r,u.y-r,r*2,r*2)}else{g.fillStyle='#071022';g.font='700 9px system-ui';g.fillText(T[0][0],u.x,u.y+3)}g.restore();
+    g.strokeStyle=u.aggro?'#ffd166':teamCol(u.team);g.lineWidth=u.aggro?2.2:1.8;g.beginPath();g.arc(u.x,u.y,r,0,Math.PI*2);g.stroke();
+    const badgeW=26,badgeH=9,bx=u.x-badgeW/2,by=u.y+r+1.5;g.fillStyle=roleBg[role]||'#334155';g.fillRect(bx,by,badgeW,badgeH);g.strokeStyle='#071022';g.lineWidth=.8;g.strokeRect(bx,by,badgeW,badgeH);g.font='700 7px system-ui';g.fillStyle='#fff';g.fillText(role,u.x,by+7.2);
+    const barW=Math.max(16,r*2.4);g.fillStyle='rgba(0,0,0,.65)';g.fillRect(u.x-barW/2,u.y-r-5,barW,3);g.fillStyle='#7ee08a';g.fillRect(u.x-barW/2,u.y-r-5,barW*Math.max(0,u.hp)/T[2],3);
   }
   g.restore();
 }
