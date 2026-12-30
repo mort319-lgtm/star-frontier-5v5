@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.67-cd-hidden-auto
+  Version: v0.9.68-art25-sync
   Updated: 2026-12-30
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.67)</title>
+<title>星界戦線 5対5 (v0.9.68)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -55,7 +55,7 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
 .card .hp-bar{display:block;height:5px;background:rgba(0,0,0,.22);margin-top:auto}.card .hp-bar i{display:block;height:100%;background:var(--me)}.card.sp-ready .hp-bar{height:7px;background:#bbf7d0}.card.sp-ready .hp-bar i{background:var(--ok)}
 
 .rar-badge{display:inline-block;padding:0 5px;border-radius:4px;font-size:10px;font-weight:900;line-height:1.3;border:1px solid rgba(0,0,0,.2)}
-.rar-C{background:#f8fafc;color:#334155;border-color:#cbd5e1}.rar-R{background:#3b82f6;color:#fff;border-color:#1d4ed8}.rar-SR{background:#9333ea;color:#fff;border-color:#6b21a8}.rar-SSR{background:#dc2626;color:#fff;border-color:#991b1b}
+.rar-C{background:#f8fafc;color:#334155;border-color:#cbd5e1}.rar-R{background:#3b82f6;color:#fff;border-color:#1d4ed8}.rar-SR{background:#9333ea;color:#fff;border-color:#6b21a8}.rar-SSR{background:#dc2626;color:#fff;border-color:#991b1b}.rar-UR{background:linear-gradient(90deg,#f59e0b,#ec4899,#3b82f6,#10b981);color:#fff;border-color:#fef08a}
 
 #ov{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,460px);background:var(--bg);display:block;padding:calc(10px + env(safe-area-inset-top,0px)) 8px calc(24px + env(safe-area-inset-bottom,0px));line-height:1.45;overflow-y:auto;touch-action:auto;z-index:20}
 #ov h1{margin:0 0 6px;font-size:21px}summary{font-weight:700;cursor:pointer}
@@ -138,7 +138,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 @keyframes rainbowSpin{0%{filter:hue-rotate(0deg)}100%{filter:hue-rotate(360deg)}}
 .gacha-drop-thumb{width:28px;height:28px;border-radius:4px;overflow:hidden;position:relative;background:rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff;flex-shrink:0}.gacha-drop-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0}.gacha-drop-thumb img.ok{opacity:1}
 .gacha-rates{font-size:10px;opacity:.82;margin:-4px 0 8px}.ms-inv-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px;padding-bottom:12px}.ms-inv-card{background:var(--panel);border-radius:7px;padding:7px;border:2px solid #cbd5e1;display:flex;flex-direction:column;gap:4px}
-.ms-inv-card.rarity-C{border-color:#cbd5e1}.ms-inv-card.rarity-R{border-color:#3b82f6;box-shadow:0 0 6px rgba(59,130,246,.22)}.ms-inv-card.rarity-SR{border-color:#9333ea;box-shadow:0 0 8px rgba(147,51,234,.28)}.ms-inv-card.rarity-SSR{border-color:#dc2626;box-shadow:0 0 10px rgba(220,38,38,.35)}.ms-inv-card.locked{opacity:.62}
+.ms-inv-card.rarity-C{border-color:#cbd5e1}.ms-inv-card.rarity-R{border-color:#3b82f6;box-shadow:0 0 6px rgba(59,130,246,.22)}.ms-inv-card.rarity-SR{border-color:#9333ea;box-shadow:0 0 8px rgba(147,51,234,.28)}.ms-inv-card.rarity-SSR{border-color:#dc2626;box-shadow:0 0 10px rgba(220,38,38,.35)}.ms-inv-card.rarity-UR{border-color:#eab308;box-shadow:0 0 12px rgba(234,179,8,.45)}.ms-inv-card.locked{opacity:.62}
 .ms-inv-thumb{height:58px;border-radius:5px;overflow:hidden;position:relative;background:rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:11px}.ms-inv-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0}.ms-inv-thumb img.ok{opacity:1}
 .g-tune-btn{margin-top:auto;padding:6px;border-radius:5px;border:1px solid var(--silver);background:var(--bg);color:var(--ink);font-size:10px;font-weight:800;cursor:pointer}.g-tune-btn:disabled{opacity:.45;cursor:default}
 #boot-err{position:fixed;top:6px;left:6px;right:6px;z-index:99;background:#7f1d1d;color:#fff;padding:8px;border-radius:6px;font-size:12px;white-space:pre-wrap;display:none}
@@ -177,7 +177,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">開始前3秒カウントダウン中に予約可能。残り時間タップでAUTO→3倍速（裏モード）。全MSはLサイズ統一、出撃中0.25倍スロー、無敵中2倍→通常縮小。</p></details>
+  <details><summary>遊び方</summary><p id="msg">01-MS-001[C]〜025[UR]対応。開始前3秒カウントダウン中に予約可能。残り時間タップでAUTO→3倍速。全機Lサイズ・出撃0.25倍スロー・無敵中2倍→縮小。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -242,7 +242,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <div class="gacha-head"><h2 id="gacha-title">MSガチャ・強化</h2><button type="button" id="close-gacha">閉じる</button></div>
     <div class="hist-summary" id="gacha-summary"></div>
     <div class="gacha-actions"><button type="button" id="pull-1">1回引く（3G）</button><button type="button" id="pull-10">10連引く（30G）</button></div>
-    <div class="gacha-rates">レア：C白(52%) / R青(30%) / SR紫(14%) / SSR赤(4%) ／ 素材：1〜64個（1%まで）</div>
+    <div class="gacha-rates">レア：C白(48%) / R青(30%) / SR紫(14%) / SSR赤(6%) / UR虹(2%) ／ 素材：1〜64個</div>
     <div class="gacha-result" id="gacha-result">ゴールドで新規MS/素材を獲得し、一覧からシルバー＋素材で強化できます。</div>
     <div class="ms-inv-list" id="ms-inv-list"></div>
   </div>
@@ -257,7 +257,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.67-cd-hidden-auto';
+const APP_VERSION = 'v0.9.68-art25-sync';
 const APP_UPDATED = '2026-12-30';
 const MATCH_TIME_SEC = 180;
 const COUNTDOWN_SEC = 3;
@@ -274,21 +274,33 @@ window.addEventListener('error',e=>{
 
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
 
+// 01-MS-001[C] 〜 01-MS-025[UR]（全25機・イラスト対応）
 const MS=[
-  ['遠距離・低',1,190,210,70,70,110,80,0,'L','C','none'],
-  ['近距離・低',1,220,90,210,24,130,85,1,'L','C','none'],
-  ['高機動・低',1,180,120,170,30,175,75,1,'L','C','none'],
-  ['耐久・低',2,310,90,140,26,95,80,1,'L','C','none'],
-  ['遠距離・高',4,310,360,120,88,145,130,0,'L','R','aoe'],
-  ['近距離・高',4,350,140,340,28,150,135,1,'L','R','aoe'],
-  ['高機動・高',4,280,230,260,46,225,120,0,'L','R','siege'],
-  ['耐久・高',4,420,160,220,42,115,120,0,'L','R','heal'],
-  ['支援型・中',3,340,280,160,68,160,125,0,'L','SR','heal'],
-  ['強襲型・中',3,330,240,330,36,205,135,1,'L','SR','summon'],
-  ['砲撃型・中',3,360,420,140,86,130,155,0,'L','SR','aoe'],
-  ['蒼穹SSR',5,460,460,280,84,220,190,0,'L','SSR','heal'],
-  ['紅蓮SSR',5,480,300,480,38,245,210,1,'L','SSR','summon'],
-  ['巨神要塞LL',8,1000,520,420,90,120,260,0,'L','SSR','aoe']
+  ['4脚偵察・C01',1,210,230,80,74,140,85,0,'L','C','none'],
+  ['装軌狙撃・C02',2,250,320,90,88,105,95,0,'L','C','none'],
+  ['逆脚強襲・C03',1,230,110,240,30,175,90,1,'L','C','none'],
+  ['ホバー迎撃・C04',2,300,190,170,48,165,92,0,'L','C','none'],
+  ['多脚重盾・C05',2,380,100,160,32,95,88,1,'L','C','none'],
+  ['装軌工兵・C06',1,270,130,140,44,120,85,0,'L','C','heal'],
+  ['重砲戦車・C07',3,340,370,120,86,98,110,0,'L','C','aoe'],
+  ['3脚電子・C08',1,220,250,90,82,135,92,0,'L','C','none'],
+  ['水陸ソリ・C09',2,310,140,210,42,150,90,1,'L','C','none'],
+  ['4脚重機・C10',2,350,110,190,34,110,88,1,'L','C','heal'],
+  ['4脚双砲・R11',3,310,330,140,78,155,130,0,'L','R','aoe'],
+  ['対空戦車・R12',3,360,360,150,82,125,135,0,'L','R','aoe'],
+  ['狙撃逆脚・R13',3,290,390,130,90,180,138,0,'L','R','none'],
+  ['ホバー重装・R14',4,420,270,220,62,165,132,0,'L','R','siege'],
+  ['多脚砲撃・R15',3,370,310,180,76,145,135,0,'L','R','aoe'],
+  ['索敵トラック・R16',2,320,240,120,76,150,122,0,'L','R','heal'],
+  ['多連装戦車・R17',4,390,410,150,88,120,148,0,'L','R','aoe'],
+  ['高高度電子・R18',3,310,320,120,86,160,130,0,'L','R','none'],
+  ['深海強襲・R19',3,380,180,310,46,170,136,1,'L','R','siege'],
+  ['4脚工兵・R20',3,400,160,240,48,135,128,0,'L','R','heal'],
+  ['4脚重砲・SR21',4,440,430,220,84,185,175,0,'L','SR','aoe'],
+  ['紫電強襲・SR22',4,420,280,390,56,225,180,1,'L','SR','summon'],
+  ['装軌要塞・SSR23',6,620,510,290,90,145,220,0,'L','SSR','aoe'],
+  ['紅蓮4脚・SSR24',6,580,470,340,84,195,225,0,'L','SSR','siege'],
+  ['虹輝多脚・UR25',8,860,620,500,92,240,285,0,'L','UR','summon']
 ];
 const MS_SKILL_TEXT={none:'Lv25: 基礎安定',aoe:'Lv25: 攻撃が範囲化',summon:'Lv25: 出撃時 殲滅機召喚',heal:'Lv25: 周辺味方MS定期回復',siege:'Lv25: 拠点ダメージ+30%'};
 const BASE_UNIT_RADIUS=16.5*UNIT_SCALE;
@@ -336,14 +348,12 @@ function canGuardTarget(defender,targetPos){
 }
 
 const PL_BASE=['制圧','殲滅','防衛'].flatMap(role=>[['遠',2,110,95,45,45],['近',2,135,45,105,45],['機',1,90,65,70,125],['耐',2,220,55,55,40]].map(([n,...v])=>[n,role,...v]));
-const PL_EXTRA=[['戦術','殲滅',3,170,145,135,85],['指揮','制圧',3,190,125,105,80],['守護','防衛',3,250,70,85,65]];
-const PL=PL_BASE.concat(PL_EXTRA).map((row,idx)=>[...row,['l_boost','redeploy_half','cost_regen','sp_boost'][idx%4]]);
+const PL=PL_BASE.map((row,idx)=>[...row,['l_boost','redeploy_half','cost_regen','sp_boost'][idx%4]]);
 const PL_SKILL_TEXT={l_boost:'Lv30: L搭乗時 最終ステ+10%',redeploy_half:'Lv30: 再出撃時間 半減',cost_regen:'Lv30: コスト回復+12%',sp_boost:'Lv30: 必殺威力+15%'};
 
-const ART=[
-  ['UNIT-01','UNIT-03','UNIT-05','UNIT-07','UNIT-02','UNIT-04','UNIT-06','UNIT-08','UNIT-09','UNIT-10','UNIT-11','UNIT-12','UNIT-13','UNIT-14'],
-  ['PL-01','PL-02','PL-03','PL-04','PL-05','PL-06','PL-07','PL-08','PL-09','PL-10','PL-11','PL-12','PL-13','PL-14','PL-15']
-];
+const MS_FILES=MS.map((_,i)=>`01-MS-${String(i+1).padStart(3,'0')}[${MS[i][10]}]`);
+const PL_FILES=PL.map((_,i)=>`PL-${String(i+1).padStart(2,'0')}`);
+const ART=[MS_FILES,PL_FILES];
 const artImg=(j,n)=>{const f=ART[j]&&ART[j][n];return f?'<img alt="" src="art/'+encodeURIComponent(f)+'.png" onload="this.classList.add(\'ok\')" onerror="this.remove()">':''};
 const artLabel=(j,n)=>j?(PL[n][1][0]+'・'+PL[n][0]):MS[n][0].split('・')[0];
 
@@ -361,9 +371,9 @@ for(let i=0;i<MS.length;i++) getUnitHead(i);
 
 const STORY_STAGES=Array.from({length:50},(_,idx)=>{
   const chap=Math.floor(idx/10)+1,sub=(idx%10)+1,lv=idx+1,isBoss=sub===10;
-  const baseDeck=chap===1?[[0,0],[1,5],[3,10],[2,8],[0,3]]:chap===2?[[1,5],[3,10],[8,2],[6,1],[4,0]]:chap===3?[[2,8],[9,5],[10,0],[7,11],[5,6]]:chap===4?[[11,0],[9,5],[10,3],[7,10],[8,2]]:[[12,5],[11,0],[10,3],[9,8],[7,10]];
-  const deck=isBoss?[[13,11],...baseDeck.slice(1)]:baseDeck.map(x=>[...x]);
-  return{name:`${chap}-${sub}：${isBoss?`巨神要塞戦(Lv.${lv})`:`宙域防衛線(Lv.${lv})`}`,enemyLv:lv,enemyTune:lv,isBoss,deck};
+  const baseDeck=chap===1?[[0,0],[2,5],[4,10],[3,8],[5,3]]:chap===2?[[2,5],[4,10],[10,2],[13,1],[11,0]]:chap===3?[[3,8],[14,5],[16,0],[19,11],[12,6]]:chap===4?[[20,0],[21,5],[16,3],[19,10],[13,2]]:[[22,5],[23,0],[21,3],[20,8],[19,10]];
+  const deck=isBoss?[[24,11],...baseDeck.slice(1)]:baseDeck.map(x=>[...x]);
+  return{name:`${chap}-${sub}：${isBoss?`虹輝要塞戦(Lv.${lv})`:`宙域防衛線(Lv.${lv})`}`,enemyLv:lv,enemyTune:lv,isBoss,deck};
 });
 
 const MAX_LV=100, MIN_TUNE=1, MAX_TUNE=100, LUCKY_RATE=0.10, LUCKY_MULT=100, UNIT_DMG_SCALE=0.145, BASE_DMG_SCALE=0.072;
@@ -376,7 +386,7 @@ function normalizeMsOwned(raw,deckSlots){const set=new Set(Array.isArray(raw)?ra
 function normalizeMsMat(raw){const o={};for(let i=0;i<MS.length;i++){const e=raw&&raw[i];if(typeof e==='number')o[i]={mat:Math.max(0,e|0),tune:MIN_TUNE};else o[i]={mat:Math.max(0,Number.isInteger(e?.mat)?e.mat:0),tune:Math.max(MIN_TUNE,Math.min(MAX_TUNE,Number.isInteger(e?.tune)?e.tune:MIN_TUNE))}}return o}
 
 const ACCT_KEY='sf5_accounts_v1', CUR_KEY='sf5_cur_user_v1', MAX_SLOTS=3;
-const DEFAULT_DECK=[[2,6],[5,5],[7,11],[4,0],[6,2]];
+const DEFAULT_DECK=[[2,6],[10,5],[19,11],[11,0],[13,2]];
 const cloneDeck=d=>d.map(x=>[...x]);
 const validDeck=d=>Array.isArray(d)&&d.length===5&&d.every(x=>Array.isArray(x)&&Number.isInteger(x[0])&&Number.isInteger(x[1])&&MS[x[0]]&&PL[x[1]]);
 
@@ -481,15 +491,6 @@ async function decodeRevivalSpell(spell){
       return restoreSparseSave(data)||{error:'データ形式が不正です'};
     }catch{return{error:'呪文の復元に失敗しました'}}
   }
-  const m1=clean.match(/^(SF1-r-([A-Za-z0-9_-]+))-([A-Za-z0-9]{4})$/i);
-  if(m1){
-    const payload=m1[1],body=m1[2],sum=m1[3].toUpperCase();
-    if(spellChecksum4(payload)!==sum)return{error:'旧呪文チェックサム不一致'};
-    try{
-      const data=JSON.parse(dec.decode(b64UrlToBytes(body)));
-      return restoreSparseSave(data)||{error:'データ形式が不正です'};
-    }catch{return{error:'旧呪文の復元に失敗しました'}}
-  }
   return{error:'呪文の形式が不正です（SF3-r- または SF4. を貼り付けてください）'};
 }
 async function aesKey(pass,salt){
@@ -567,7 +568,7 @@ function renderAccountAndSlots(){
   $('story-stage').style.display=gameMode==='story'?'block':'none';
   $('story-stage').innerHTML=STORY_STAGES.map((st,i)=>`<option value="${i}" ${i===storyStageIdx?'selected':''}>${escapeHtml(st.name)} ${i<acc.storyCleared?'[済]':''}</option>`).join('');
   const baseEnemyLv=getRandomBaseLv(acc),minLv=Math.max(1,baseEnemyLv-5);
-  $('mode-desc').textContent=gameMode==='story'?`ストーリー進行度 ${acc.storyCleared}/${STORY_STAGES.length}（全50ステージ：1-1〜5-10）`:`ランダム対戦：基準Lv.${baseEnemyLv}（${minLv}〜${baseEnemyLv}の範囲で変動）`;
+  $('mode-desc').textContent=gameMode==='story'?`ストーリー進行度 ${acc.storyCleared}/${STORY_STAGES.length}`:`ランダム対戦：基準Lv.${baseEnemyLv}（${minLv}〜${baseEnemyLv}）`;
   renderAccountModalInfo();
 }
 
@@ -665,8 +666,7 @@ function buildEnemyDeck(){
 }
 
 let TYPES,R,C;
-function setup(){const enemyDeck=buildEnemyDeck();lastEnemyDeck=cloneDeck(enemyDeck);const metaUnits=lastEnemyMeta.units||[];TYPES=deck.map(d=>stats(d,true)).concat(enemyDeck.map((d,i)=>stats(d,false,metaUnits[i])));C=deck.concat(enLenFix(enemyDeck)).map(price);R=deck.concat(enemyDeck).map(x=>PL[x[1]][1])}
-function enLenFix(d){return d}
+function setup(){const enemyDeck=buildEnemyDeck();lastEnemyDeck=cloneDeck(enemyDeck);const metaUnits=lastEnemyMeta.units||[];TYPES=deck.map(d=>stats(d,true)).concat(enemyDeck.map((d,i)=>stats(d,false,metaUnits[i])));C=deck.concat(enemyDeck).map(price);R=deck.concat(enemyDeck).map(x=>PL[x[1]][1])}
 
 const FRONT=275,MID=340,BACK=440;
 function tacticInfo(t){
@@ -782,7 +782,7 @@ function editor(){
 
 const GACHA_MAT_TABLE=[[0.500,1],[0.250,2],[0.125,4],[0.0625,8],[0.03125,16],[0.02125,32],[0.010,64]];
 function rollMatCount(){let r=Math.random();for(const[p,c]of GACHA_MAT_TABLE){if(r<p)return c;r-=p}return 1}
-function rollMsPoolByRarity(){const roll=Math.random(),rar=roll<.04?'SSR':roll<.18?'SR':roll<.48?'R':'C';const pool=MS.map((m,i)=>({m,i})).filter(x=>x.m[10]===rar);const pickList=pool.length?pool:MS.map((m,i)=>({m,i}));return pickList[Math.floor(Math.random()*pickList.length)].i}
+function rollMsPoolByRarity(){const roll=Math.random(),rar=roll<.02?'UR':roll<.08?'SSR':roll<.22?'SR':roll<.52?'R':'C';const pool=MS.map((m,i)=>({m,i})).filter(x=>x.m[10]===rar);const pickList=pool.length?pool:MS.map((m,i)=>({m,i}));return pickList[Math.floor(Math.random()*pickList.length)].i}
 function pullMsGacha(count){
   const costGold=count*3,accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
   if(acc.gold<costGold){lastGachaMessage=`ゴールドが足りません（必要:${costGold}G / 所持:${acc.gold}G）`;lastGachaDrops=[];renderGacha();return}
@@ -1041,7 +1041,7 @@ function finishEnd(){
   const myTotal=shipKO?(bases[0]<=0?0:getTotalDefenseHp(0)):getTotalDefenseHp(0);
   const enTotal=shipKO?(bases[1]<=0?0:getTotalDefenseHp(1)):getTotalDefenseHp(1);
   const expInfo=!recorded?(recorded=true,recordMatch(myTotal,enTotal)):null;
-  const resText=(myTotal===enTotal?'引き分け':myTotal>enTotal?'勝利':'敗北')+'　'+myTotal+' - '+enTotal;
+  const resText=(myTotal===enTotal?'引き分け':myTotal>enTotal?'勝利':'敗北')+' '+myTotal+' - '+enTotal;
   $('title').textContent=expInfo?(resText+(expInfo.lucky?' ★100倍LUCKY!★':'')+'  (+'+expInfo.pExpGain+' EXP / +'+expInfo.goldGain+'G / +'+expInfo.silverGain+'S)'):resText;
   $('go').textContent='このデッキで対戦する';editor();openExpResult(expInfo);
 }
