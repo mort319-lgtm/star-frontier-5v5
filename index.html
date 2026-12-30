@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.70-ui-polish
+  Version: v0.9.71-sheet-sync
   Updated: 2026-12-30
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.70)</title>
+<title>星界戦線 5対5 (v0.9.71)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -178,7 +178,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">01-MS-001[C].webp〜025[UR].webp対応。開始前3秒カウントダウン中に予約可能。残り時間タップでAUTO→3倍速。出撃0.25倍スロー・無敵中2倍→縮小。</p></details>
+  <details><summary>遊び方</summary><p id="msg">スプレッドシートCSV連携対応。開始前3秒カウントダウン中に予約可能。残り時間タップでAUTO→3倍速。出撃0.25倍スロー・無敵中2倍→縮小。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -258,8 +258,11 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.70-ui-polish';
+const APP_VERSION = 'v0.9.71-sheet-sync';
 const APP_UPDATED = '2026-12-30';
+// Google スプレッドシートの「ウェブに公開（CSV）」URLをここに設定
+const SHEET_MS_CSV_URL = '';
+
 const MATCH_TIME_SEC = 180;
 const COUNTDOWN_SEC = 3;
 const MOVE_SPEED_MULT = 0.6;
@@ -275,7 +278,6 @@ window.addEventListener('error',e=>{
 
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
 
-// 01-MS-001[C] 〜 01-MS-025[UR]（全25機・イラスト対応）
 const MS=[
   ['4脚偵察',1,210,230,80,74,140,85,0,'L','C','none'],
   ['装軌狙撃',2,250,320,90,88,105,95,0,'L','C','none'],
@@ -303,6 +305,56 @@ const MS=[
   ['紅蓮4脚',6,580,470,340,84,195,225,0,'L','SSR','siege'],
   ['虹輝多脚',8,860,620,500,92,240,285,0,'L','UR','summon']
 ];
+function parseCsvRows(text){
+  const rows=[];let cur=[],val='',inQ=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i],nx=text[i+1];
+    if(inQ){if(ch==='"'&&nx==='"'){val+='"';i++}else if(ch==='"')inQ=false;else val+=ch}
+    else if(ch==='"')inQ=true;
+    else if(ch===','){cur.push(val);val=''}
+    else if(ch==='\r'&&nx==='\n'){cur.push(val);rows.push(cur);cur=[];val='';i++}
+    else if(ch==='\n'||ch==='\r'){cur.push(val);rows.push(cur);cur=[];val=''}
+    else val+=ch;
+  }
+  if(val.length||cur.length){cur.push(val);rows.push(cur)}
+  return rows;
+}
+function inferSkillKey(s1,s2,typeStr){
+  const t=(s1||'')+' '+(s2||'')+' '+(typeStr||'');
+  if(/回復/.test(t))return'heal';
+  if(/範囲|砲/.test(t)&&!/なし/.test(s1+s2))return'aoe';
+  if(/召喚/.test(t))return'summon';
+  if(/拠点/.test(t))return'siege';
+  return'none';
+}
+async function loadMsFromSheet(){
+  if(!SHEET_MS_CSV_URL)return;
+  try{
+    const sep=SHEET_MS_CSV_URL.includes('?')?'&':'?';
+    const res=await fetch(SHEET_MS_CSV_URL+sep+'_t='+Date.now(),{cache:'no-store'});
+    if(!res.ok)return;
+    const rows=parseCsvRows(await res.text()).slice(1).filter(r=>r.length>=12&&r[5]);
+    if(rows.length<MS.length)return;
+    for(let i=0;i<MS.length;i++){
+      const r=rows[i],base=MS[i];
+      const rar=(r[3]||base[10]).trim()||base[10];
+      const typeStr=(r[4]||'').trim();
+      const name=(r[5]||base[0]).trim()||base[0];
+      const cost=Math.max(1,Number(r[6])||base[1]);
+      const hp=Math.max(10,Number(r[7])||base[2]);
+      const far=Math.max(10,Number(r[8])||base[3]);
+      const near=Math.max(10,Number(r[9])||base[4]);
+      const spd=Math.max(10,Number(r[10])||base[6]);
+      const rng=Math.max(10,Math.min(100,Number(r[11])||base[5]));
+      const pow=Math.max(10,Number(r[13])||base[7]);
+      const close=/近距離|二足|クレーン/.test(typeStr)?1:0;
+      const skill=inferSkillKey(r[14],r[15],typeStr);
+      MS[i]=[name,cost,hp,far,near,rng,spd,pow,close,'L',rar,skill];
+    }
+    editor();
+  }catch{}
+}
+
 const MS_SKILL_TEXT={none:'Lv25: 基礎安定',aoe:'Lv25: 攻撃が範囲化',summon:'Lv25: 出撃時 殲滅機召喚',heal:'Lv25: 周辺味方MS定期回復',siege:'Lv25: 拠点ダメージ+30%'};
 const BASE_UNIT_RADIUS=16.5*UNIT_SCALE;
 const rangePx=r=>24+Math.max(0,Math.min(100,r))*1.15;
@@ -1151,7 +1203,7 @@ function loop(now){
   [...$('cards').children].forEach((b,i)=>{const u=mine(i),spReady=!u.down&&!u.launch&&countdown<=0&&gauge[0]>=2&&canHit(u);b.classList.toggle('sel',i===sel);b.classList.toggle('queued',!!u.queuedDeploy);b.classList.toggle('sp-ready',spReady);b.style.opacity=(u.down<0&&cost[0]>=C[i])||u.queuedDeploy||(!u.down&&(R[i]==='防衛'||gauge[0]>=2))?1:.58;b.querySelector('.hp-bar i').style.width=(u.down?0:Math.max(0,u.hp)/TYPES[i][2]*100)+'%';b.querySelector('span.st').textContent=(u.queuedDeploy?'予約済':u.launch?'発射中':u.down>0?'復帰 '+Math.ceil(u.down):u.down?'待機':R[i]==='防衛'?'⇔/↓':'↓必殺')+(spReady?'\n★必殺OK':'')});
   if(!over)requestAnimationFrame(loop);
 }
-$('go').onclick=start;editor();
+$('go').onclick=start;editor();loadMsFromSheet();
 </script>
 </body>
 </html>
