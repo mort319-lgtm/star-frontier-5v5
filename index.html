@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- 星界戦線 5対5 (v0.9.63-launch-slow-025) -->
+<!-- 星界戦線 5対5 (v0.9.64-stable) -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.63)</title>
+<title>星界戦線 5対5 (v0.9.64)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -218,9 +218,12 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION='v0.9.63-launch-slow-025',MATCH_TIME_SEC=180,MOVE_SPEED_MULT=.6,AUTO_FAST_MULT=3,UNIT_SCALE=.5;
+const APP_VERSION='v0.9.64-stable',MATCH_TIME_SEC=180,MOVE_SPEED_MULT=.6,AUTO_FAST_MULT=3,UNIT_SCALE=.5;
 const LAUNCH_SLOW_MULT=.25,INVULN_DUR=1.0;
-window.addEventListener('error',e=>{const el=document.getElementById('boot-err');if(el){el.style.display='block';el.textContent='JS Error: '+(e.message||'')+' @ '+(e.lineno||0)}});
+function showBootErr(msg){const el=document.getElementById('boot-err');if(el){el.style.display='block';el.textContent=msg}}
+window.addEventListener('error',e=>showBootErr('JS Error: '+(e.message||'')+' @ '+(e.lineno||0)));
+window.addEventListener('unhandledrejection',e=>showBootErr('Promise Error: '+(e.reason?.message||e.reason||'')));
+
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
@@ -237,13 +240,7 @@ const MS_SKILL_TEXT={none:'Lv25: 基礎安定',aoe:'Lv25: 攻撃が範囲化',su
 const BASE_UNIT_RADIUS=16.5*UNIT_SCALE;
 const rangePx=r=>24+Math.max(0,Math.min(100,r))*1.15;
 const unitRadius=u=>BASE_UNIT_RADIUS;
-function drawRadius(u){
-  if(u.invuln>0){
-    const t=Math.max(0,Math.min(1,u.invuln/INVULN_DUR));
-    return BASE_UNIT_RADIUS*(1+t);
-  }
-  return BASE_UNIT_RADIUS;
-}
+const drawRadius=u=>u.invuln>0?BASE_UNIT_RADIUS*(1+Math.max(0,Math.min(1,u.invuln/INVULN_DUR))):BASE_UNIT_RADIUS;
 const edgeDist=(a,b)=>Math.max(0,dist(a,b)-unitRadius(a)-unitRadius(b));
 const edgeDistToPoint=(u,p,r=0)=>Math.max(0,dist(u,p)-unitRadius(u)-r);
 const want=T=>T[8]?24:rangePx(T[5])*.9;
@@ -294,10 +291,10 @@ function normalizeAccount(raw){
   const activeSlot=Math.max(0,Math.min(MAX_SLOTS-1,b.activeSlot|0)),msOwned=normalizeMsOwned(b.msOwned,slots);
   return{pin:/^\d{4}$/.test(b.pin)?b.pin:'',createdAt:String(b.createdAt||''),activeSlot,slots,matches:Array.isArray(b.matches)?b.matches:[],deck:cloneDeck(slots[activeSlot].deck),playerLv:Math.max(1,Math.min(MAX_LV,b.playerLv||1)),playerExp:Math.max(0,Number(b.playerExp)||0),storyCleared:Math.max(0,Math.min(STORY_STAGES.length,b.storyCleared||0)),gold:Math.max(0,(b.gold??b.medals??3)|0),silver:Math.max(0,(b.silver??120)|0),msOwned,msMat:normalizeMsMat(b.msMat),plProg:normalizePlProgMap(b.plProg)};
 }
-const loadAccounts=()=>{try{const r=JSON.parse(localStorage.getItem(ACCT_KEY))||{};return Object.fromEntries(Object.keys(r).map(k=>[k,normalizeAccount(r[k])]))}catch{return{}}};
-const saveAccounts=o=>{try{localStorage.setItem(ACCT_KEY,JSON.stringify(o))}catch{}};
+function loadAccounts(){try{const r=JSON.parse(localStorage.getItem(ACCT_KEY));if(!r||typeof r!=='object')return{};const out={};for(const k of Object.keys(r))out[k]=normalizeAccount(r[k]);return out}catch{return{}}}
+function saveAccounts(o){try{localStorage.setItem(ACCT_KEY,JSON.stringify(o))}catch{}}
 function ensureAccount(){
-  const accts=loadAccounts();let cur=localStorage.getItem(CUR_KEY);
+  const accts=loadAccounts();let cur=null;try{cur=localStorage.getItem(CUR_KEY)}catch{}
   if(!cur||!accts[cur]){let init=cloneDeck(DEFAULT_DECK);try{const l=JSON.parse(localStorage.getItem('deck3'));if(validDeck(l))init=cloneDeck(l)}catch{}cur=Object.keys(accts)[0]||'ゲスト';if(!accts[cur]){const a=normalizeAccount({deck:init});a.slots[0].deck=cloneDeck(init);accts[cur]=a}saveAccounts(accts);try{localStorage.setItem(CUR_KEY,cur)}catch{}}
   return cur;
 }
@@ -305,7 +302,7 @@ function ensureAccount(){
 const enc=new TextEncoder(),dec=new TextDecoder();
 function spellChecksum4(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}const al='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return[0,1,2,3].map(i=>al[(h>>>((3-i)*7))%al.length]).join('')}
 function bytesToB64Url(bytes){const ch=[];for(let i=0;i<bytes.length;i+=0x4000)ch.push(String.fromCharCode.apply(null,bytes.subarray(i,i+0x4000)));return btoa(ch.join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
-function b64UrlToBytes(s){const p=s.length%4? '='.repeat(4-s.length%4):'',bin=atob(s.replace(/-/g,'+').replace(/_/g,'/')+p);return Uint8Array.from(bin,c=>c.charCodeAt(0))}
+function b64UrlToBytes(s){const p=s.length%4?'='.repeat(4-s.length%4):'',bin=atob(s.replace(/-/g,'+').replace(/_/g,'/')+p);return Uint8Array.from(bin,c=>c.charCodeAt(0))}
 function buildSparseSave(u,acc){
   const m={},pl={};
   MS.forEach((_,i)=>{const e=acc.msMat?.[i],t=Math.max(MIN_TUNE,e?.tune??MIN_TUNE),mt=Math.max(0,e?.mat??0);if(t!==MIN_TUNE||mt)m[i]=[t,mt]});
@@ -316,7 +313,7 @@ function restoreSparseSave(d){
   const uname=String(d?.u||'').trim().slice(0,16);if(!uname)return null;
   const msMat=normalizeMsMat({});Object.entries(d?.m||{}).forEach(([k,r])=>{if(MS[+k]&&Array.isArray(r))msMat[+k]={tune:Math.max(MIN_TUNE,Math.min(MAX_TUNE,Number(r[0])||MIN_TUNE)),mat:Math.max(0,Number(r[1])||0)}});
   const plProg=normalizePlProgMap({});Object.entries(d?.pl||{}).forEach(([k,r])=>{if(PL[+k]&&Array.isArray(r))plProg[+k]={lv:Math.max(1,Math.min(MAX_LV,Number(r[0])||1)),exp:Math.max(0,Number(r[1])||0)}});
-  const slots=Array.isArray(d?.sl)?d.sl.slice(0,MAX_SLOTS).map((r,i)=>({name:String(r?.[0]||('デッキ'+(i+1))).slice(0,16),deck:validDeck(r?.[1])?cloneDeck(r[1]):cloneDeck(DEFAULT_DECK)})):undefined;
+  const slots=Array.isArray(d?.sl)?d.sl.slice(0,MAX_SLOTS).map((r,i)=>({name:String(r?.[0]||'デッキ'+(i+1)).slice(0,16),deck:validDeck(r?.[1])?cloneDeck(r[1]):cloneDeck(DEFAULT_DECK)})):undefined;
   return{uname,acc:normalizeAccount({pin:d?.p||'',activeSlot:d?.as||0,slots,playerLv:d?.l||1,playerExp:d?.e||0,storyCleared:d?.c||0,gold:d?.g??3,silver:d?.s??120,msOwned:d?.o||[0],msMat,plProg})};
 }
 async function encodeRevivalSpell(name,acc){const body='SF3-r-'+bytesToB64Url(enc.encode(JSON.stringify(buildSparseSave(name,acc))));return body+'-'+spellChecksum4(body)}
@@ -401,7 +398,7 @@ const isGoodPair=(m,p)=>!((MS[m][8]!==1&&PL[p][0]==='近')||(MS[m][8]===1&&PL[p]
 function buildEnemyDeck(){
   if(gameMode==='story'){const st=STORY_STAGES[Math.max(0,Math.min(STORY_STAGES.length-1,storyStageIdx))];lastEnemyMeta={playerLv:st.enemyLv,isStory:true,units:st.deck.map(([ms,pl])=>({ms,pl,msTune:st.enemyTune,plLv:st.enemyLv}))};return cloneDeck(st.deck)}
   const cands=[];
-  for(let t=0;t<24;t++){const msP=[...Array(MS.length-1).keys()].sort(()=>Math.random()-.5),plP=[...Array(PL.length).keys()].sort(()=>Math.random()-.5),ch=[],used=new Set(),req=['制圧','殲滅','防衛'];for(let i=0;i<5;i++){const m=msP[i],r=i<3?req[i]:null;let p=plP.find(x=>!used.has(x)&&isGoodPair(m,x)&&(!r||PL[x][1]===r))??plP.find(x=>!used.has(x)&&isGoodPair(m,x))??plP.find(x=>!used.has(x));used.add(p);ch.push([m,p])}const costSum=ch.reduce((s,x)=>s+price(x),0),roles=ch.map(([,p])=>PL[p][1]);let sc=ch.reduce((s,[m,p])=>{const T=stats([m,p],false);return s+(T[2]*.35+(T[9]?T[4]:T[3])*5.5+T[6]*.8+T[7]*.4)/Math.max(2,price([m,p])*.7)},0);if(costSum>=16&&costSum<=24)sc+=25;if(roles.includes('制圧')&&roles.includes('防衛')&&roles.filter(x=>x==='殲滅').length>=2)sc+=20;cands.push({deck:ch,score:sc})}
+  for(let t=0;t<24;t++){const msP=[...Array(MS.length).keys()].sort(()=>Math.random()-.5),plP=[...Array(PL.length).keys()].sort(()=>Math.random()-.5),ch=[],used=new Set(),req=['制圧','殲滅','防衛'];for(let i=0;i<5;i++){const m=msP[i],r=i<3?req[i]:null;let p=plP.find(x=>!used.has(x)&&isGoodPair(m,x)&&(!r||PL[x][1]===r))??plP.find(x=>!used.has(x)&&isGoodPair(m,x))??plP.find(x=>!used.has(x));used.add(p);ch.push([m,p])}const costSum=ch.reduce((s,x)=>s+price(x),0),roles=ch.map(([,p])=>PL[p][1]);let sc=ch.reduce((s,[m,p])=>{const T=stats([m,p],false);return s+(T[2]*.35+(T[9]?T[4]:T[3])*5.5+T[6]*.8+T[7]*.4)/Math.max(2,price([m,p])*.7)},0);if(costSum>=16&&costSum<=24)sc+=25;if(roles.includes('制圧')&&roles.includes('防衛')&&roles.filter(x=>x==='殲滅').length>=2)sc+=20;cands.push({deck:ch,score:sc})}
   cands.sort((a,b)=>b.score-a.score);const picked=cands[Math.random()*Math.min(5,cands.length)|0].deck,lv=Math.max(1,Math.min(MAX_LV,getRandomBaseLv(currentAccount)-(Math.random()*6|0)));
   lastEnemyMeta={playerLv:lv,isStory:false,units:picked.map(([ms,pl])=>({ms,pl,msTune:lv,plLv:lv}))};return picked;
 }
@@ -503,7 +500,7 @@ $('rematch-exp').onclick=()=>{$('exp-modal').classList.remove('open');start()};$
 function openHistory(){
   const acc=normalizeAccount(loadAccounts()[currentUser]),ms=acc.matches||[],w=ms.filter(x=>x.res==='WIN').length,l=ms.filter(x=>x.res==='LOSE').length,d=ms.filter(x=>x.res==='DRAW').length;
   $('hist-summary').textContent=`${currentUser}：${w}勝 ${l}敗 ${d}分（勝率 ${ms.length?Math.round(w/ms.length*100):0}%）`;
-  $('hist-list').innerHTML=ms.length?ms.map((m,i)=>{const cls=m.res==='WIN'?'badge-win':m.res==='LOSE'?'badge-lose':'badge-draw',units=m.enemyUnits?.length===5?m.enemyUnits:(m.enemyDeck||[]).map(([ms,pl])=>({ms,pl,msTune:1,plLv:1}));return`<div class="match-card"><div class="match-top"><span class="${cls}">${m.mode==='story'?'[ストーリー]':`[ランダム ${m.rewardPct||100}%]`} ${m.res} ${m.myHp}-${m.enHp} (+${m.goldGain||0}G/+${m.silverGain||0}S)</span><span>${esc(m.at||'')}</span></div><div class="match-sub">相手 Lv.${m.enemyPlayerLv||1}</div><div class="enemy-list">${units.map((u,k)=>`<div>#${k+1} ${esc(MS[u.ms]?.[0]||'')}(Lv.${u.msTune||1}) + ${esc(PL[u.pl]?.[0]||'')}(Lv.${u.plLv||1})</div>`).join('')}</div><div class="match-actions"><button type="button" data-copy="${i}">デッキ反映</button></div></div>`}).join(''):'<p style="font-size:12px">履歴なし</p>';
+  $('hist-list').innerHTML=ms.length?ms.map((m,i)=>{const cls=m.res==='WIN'?'badge-win':m.res==='LOSE'?'badge-lose':'badge-draw',units=m.enemyUnits?.length===5?m.enemyUnits:(m.enemyDeck||[]).map(([ms,pl])=>({ms,pl,msTune:1,plLv:1}));return`<div class="match-card"><div class="match-top"><span class="${cls}">${m.mode==='story'?'[ストーリー]':`[ランダム ${m.rewardPct||100}%]`} ${m.res} ${m.myHp}-${m.enHp} (+${m.goldGain||0}G/+${m.silverGain||0}S)</span><span>${esc(m.at||'')}</span></div><div class="match-sub">相手 Lv.${m.enemyPlayerLv||1}</div><div class="enemy-list">${units.map((u,k)=>`<div>#${k+1} ${esc(MS[u.ms]?.[0]||'')}(Lv.${u.msTune||1}) + ${esc((PL[u.pl]?.[1]||'')+'・'+(PL[u.pl]?.[0]||''))}(Lv.${u.plLv||1})</div>`).join('')}</div><div class="match-actions"><button type="button" data-copy="${i}">デッキ反映</button></div></div>`}).join(''):'<p style="font-size:12px">履歴なし</p>';
   $('hist-modal').classList.add('open');
 }
 $('open-hist').onclick=openHistory;$('close-hist').onclick=()=>$('hist-modal').classList.remove('open');$('hist-modal').onclick=e=>{if(e.target===$('hist-modal'))$('hist-modal').classList.remove('open')};
@@ -513,7 +510,7 @@ $('deck').addEventListener('change',e=>{const q=e.target;if(!q.matches('select[d
 
 let U,P,bases,baseCool,time,gauge,sel,over=true,ending=false,endTimer=0,slowMo=1,fx,explosions,shakeTime,shakeMag,last,think,recorded=false,shipDestroyed=[false,false],healTick=0,cost,tip='',tipEnd=0;
 const BASE_RANGE=110,BASE_INTERVAL=2.6,POST_DMG=18,MOTHERSHIP_DMG=28;
-function spawnExplosion(x,y,scale=1,team=0){const sparks=Array.from({length:Math.round(12*scale)},(_,i)=>{const a=Math.PI*2*i/Math.max(1,Math.round(12*scale))+(Math.random()-.5)*.45,s=(44+Math.random()*72)*scale;return{x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:1.8+Math.random()*2.4*scale,l:.45+Math.random()*.35}});explosions.push({x,y,r:6*scale,maxR:38*scale,l:.65*Math.sqrt(scale),maxL:.65*Math.sqrt(scale),team,sparks})}
+function spawnExplosion(x,y,scale=1,team=0){const cnt=Math.max(1,Math.round(12*scale)),sparks=Array.from({length:cnt},(_,i)=>{const a=Math.PI*2*i/cnt+(Math.random()-.5)*.45,s=(44+Math.random()*72)*scale;return{x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:1.8+Math.random()*2.4*scale,l:.45+Math.random()*.35}});explosions.push({x,y,r:6*scale,maxR:38*scale,l:.65*Math.sqrt(scale),maxL:.65*Math.sqrt(scale),team,sparks})}
 function triggerShake(mag,dur){shakeMag=Math.max(shakeMag||0,mag);shakeTime=Math.max(shakeTime||0,dur)}
 function unit(t,team,i){const x=50+i*65,y=team?70:450;return{t,team,i,x,y,tx:x,ty:y,hp:TYPES[t][2],down:-1,cool:0,invuln:0,lane:i===2?(Math.random()<.5?0:1):+(i>2),lock:null,aggro:false,moveLane:false,launch:null,summonUsed:false,sw:999,sw2:999}}
 function start(){setup();cost=[10,10];U=[];P=[0,1].flatMap(t=>[65,295].map(x=>({x,y:t?135:385,team:t,hp:300,cool:0,broken:false})));for(let i=0;i<5;i++)U.push(unit(i,0,i),unit(i+5,1,i));bases=[1000,1000];baseCool=[0,0];shipDestroyed=[false,false];time=MATCH_TIME_SEC;gauge=[0,0];sel=-1;fx=[];explosions=[];shakeTime=shakeMag=think=healTick=autoMode=0;over=ending=recorded=false;endTimer=0;slowMo=1;$('exp-modal').classList.remove('open');$('ov').style.display='none';syncAutoBtn();last=performance.now();cards();requestAnimationFrame(loop)}
@@ -531,7 +528,7 @@ function cards(){
 }
 cv.onpointerdown=e=>{if(over||ending||sel<0)return;const r=cv.getBoundingClientRect(),s=Math.min(r.width/360,r.height/520),p={x:(e.clientX-r.left-(r.width-360*s)/2)/s,y:(e.clientY-r.top-(r.height-520*s)/2)/s};if(p.x>=0&&p.x<=360&&p.y>=0&&p.y<=520&&deploy(mine(sel),p))sel=-1};
 
-function hurt(v,d,att){if(!v||v.down||v.launch||v.invuln>0)return;v.hp-=Math.round(d*UNIT_DMG_SCALE*(.75+Math.random()*.5));if(v.hp<=0){v.hp=0;v.down=16;v.invuln=0;v.lock=null;v.aggro=v.moveLane=false;v.launch=null;spawnExplosion(v.x,v.y,(unitRadius(v)>=12?2.2:1)*UNIT_SCALE/.5,v.team);return}if(att&&att.team!==v.team&&!att.down&&!att.launch&&R[v.t]!=='制圧'&&!v.moveLane&&(R[v.t]!=='防衛'||withinDefenseLeash(v,att))){v.lock=att;v.aggro=true}}
+function hurt(v,d,att){if(!v||v.down||v.launch||v.invuln>0)return;v.hp-=Math.round(d*UNIT_DMG_SCALE*(.75+Math.random()*.5));if(v.hp<=0){v.hp=0;v.down=16;v.invuln=0;v.lock=null;v.aggro=v.moveLane=false;v.launch=null;spawnExplosion(v.x,v.y,2.2*UNIT_SCALE/.5,v.team);return}if(att&&att.team!==v.team&&!att.down&&!att.launch&&R[v.t]!=='制圧'&&!v.moveLane&&(R[v.t]!=='防衛'||withinDefenseLeash(v,att))){v.lock=att;v.aggro=true}}
 function checkPostBreak(b){if(b.hp<=0&&!b.broken){b.hp=0;b.broken=true;bases[b.team]=Math.max(0,bases[b.team]-150);spawnExplosion(b.x,b.y,1.65,b.team);triggerShake(5,.32)}}
 function triggerShipBreaks(){for(const t of[0,1])if(bases[t]<=0&&!shipDestroyed[t]){shipDestroyed[t]=true;[95,145,180,215,265].forEach((sx,i)=>setTimeout(()=>{if(!over){spawnExplosion(sx,(t?20:500)+(Math.random()-.5)*22,2.25,t);triggerShake(9,.45)}},i*80))}}
 function targets(u){const by=u.team?502:18,r=mainRange(u);return{f:R[u.t]==='制圧'?[]:U.filter(v=>v.team!==u.team&&!v.down&&!v.launch&&canScanArea(u,v)&&edgeDist(u,v)<=r),p:P.filter(p=>p.team!==u.team&&p.hp>0&&canScanArea(u,p)&&edgeDistToPoint(u,p,18)<=r),m:canScanArea(u,{x:180,y:by})&&edgeDistToPoint(u,{x:180,y:by},26)<=r,by}}
@@ -629,10 +626,9 @@ function renderGaugeHud(){
 }
 function loop(now){
   if(over)return;
-  const speedMul=(!ending&&autoMode===2)?AUTO_FAST_MULT:1;
   const launching=!ending&&U.some(u=>u.launch);
-  const launchSlow=launching?LAUNCH_SLOW_MULT:1;
-  const rawDt=Math.min(.05,(now-last)/1000)*.8*speedMul*launchSlow;
+  const speedMul=launching?LAUNCH_SLOW_MULT:((!ending&&autoMode===2)?AUTO_FAST_MULT:1);
+  const rawDt=Math.min(.05,(now-last)/1000)*.8*speedMul;
   last=now;step(rawDt*slowMo);draw();renderGaugeHud();
   [...$('cards').children].forEach((b,i)=>{const u=mine(i),sp=!u.down&&!u.launch&&gauge[0]>=2&&canHit(u);b.classList.toggle('sel',i===sel);b.classList.toggle('sp-ready',sp);b.style.opacity=(u.down<0&&cost[0]>=C[i])||(!u.down&&(R[i]==='防衛'||gauge[0]>=2))?1:.58;b.querySelector('.hp-bar i').style.width=(u.down?0:Math.max(0,u.hp)/TYPES[i][2]*100)+'%';b.querySelector('span.st').textContent=(u.launch?'発射中':u.down>0?'復帰 '+Math.ceil(u.down):u.down?'待機':R[i]==='防衛'?'⇔/↓':'↓必殺')+(sp?'\n★必殺OK':'')});
   if(!over)requestAnimationFrame(loop);
