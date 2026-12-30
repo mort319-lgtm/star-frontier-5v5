@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.69-webp-art
+  Version: v0.9.70-ui-polish
   Updated: 2026-12-30
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.69)</title>
+<title>星界戦線 5対5 (v0.9.70)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -77,7 +77,8 @@ canvas{flex:1;min-height:0;width:100%;object-fit:fill;touch-action:none;border-r
 .ab-sheet{background:var(--panel);border-radius:10px;border:2px solid var(--role);overflow:hidden;margin-bottom:10px;font-size:12px}
 .ab-top{display:grid;grid-template-columns:96px 1fr;gap:8px;padding:8px;background:rgba(128,128,128,.06)}
 .ab-arts{display:flex;flex-direction:column;gap:4px}.ab-art-box{position:relative;height:66px;border-radius:6px;overflow:hidden;background:var(--role);color:#101828;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;border:1px solid rgba(0,0,0,.15)}
-.ab-cost-badge{position:absolute;top:3px;left:3px;z-index:2;background:rgba(15,23,42,.88);color:#fff;font-size:10px;font-weight:900;padding:1px 5px;border-radius:999px}.ab-role-badge{margin-top:auto;background:var(--role);color:#101828;font-weight:900;text-align:center;padding:3px 4px;border-radius:6px;font-size:11px}
+.ab-cost-sub{margin-top:auto;background:rgba(15,23,42,.88);color:#fff;font-size:10px;font-weight:900;text-align:center;padding:3px 4px;border-radius:6px;font-variant-numeric:tabular-nums}
+.ab-role-badge{background:var(--role);color:#101828;font-weight:900;text-align:center;padding:3px 4px;border-radius:6px;font-size:11px}
 .ab-right{display:flex;flex-direction:column;gap:6px;min-width:0}.ab-select-row{display:flex;gap:6px;align-items:center}.ab-select-row select{flex:1;min-width:0;min-height:34px;font-size:12px;font-weight:700;padding:4px 6px;border-radius:5px;background:var(--bg);color:var(--ink);border:1px solid rgba(128,128,128,.45)}
 .ab-lv-pill{padding:3px 7px;border-radius:5px;background:var(--bg);border:1px solid rgba(128,128,128,.35);font-size:11px;font-weight:800;white-space:nowrap}
 .ab-stat-table{display:flex;flex-direction:column;gap:5px;background:var(--bg);padding:6px;border-radius:6px;border:1px solid rgba(128,128,128,.2)}
@@ -177,7 +178,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">01-MS-001[C].webp〜025[UR].webp対応。開始前3秒カウントダウン中に予約可能。残り時間タップでAUTO→3倍速。全機Lサイズ・出撃0.25倍スロー・無敵中2倍→縮小。</p></details>
+  <details><summary>遊び方</summary><p id="msg">01-MS-001[C].webp〜025[UR].webp対応。開始前3秒カウントダウン中に予約可能。残り時間タップでAUTO→3倍速。出撃0.25倍スロー・無敵中2倍→縮小。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -257,7 +258,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.69-webp-art';
+const APP_VERSION = 'v0.9.70-ui-polish';
 const APP_UPDATED = '2026-12-30';
 const MATCH_TIME_SEC = 180;
 const COUNTDOWN_SEC = 3;
@@ -274,32 +275,33 @@ window.addEventListener('error',e=>{
 
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
 
+// 01-MS-001[C] 〜 01-MS-025[UR]（全25機・イラスト対応）
 const MS=[
-  ['4脚偵察・C01',1,210,230,80,74,140,85,0,'L','C','none'],
-  ['装軌狙撃・C02',2,250,320,90,88,105,95,0,'L','C','none'],
-  ['逆脚強襲・C03',1,230,110,240,30,175,90,1,'L','C','none'],
-  ['ホバー迎撃・C04',2,300,190,170,48,165,92,0,'L','C','none'],
-  ['多脚重盾・C05',2,380,100,160,32,95,88,1,'L','C','none'],
-  ['装軌工兵・C06',1,270,130,140,44,120,85,0,'L','C','heal'],
-  ['重砲戦車・C07',3,340,370,120,86,98,110,0,'L','C','aoe'],
-  ['3脚電子・C08',1,220,250,90,82,135,92,0,'L','C','none'],
-  ['水陸ソリ・C09',2,310,140,210,42,150,90,1,'L','C','none'],
-  ['4脚重機・C10',2,350,110,190,34,110,88,1,'L','C','heal'],
-  ['4脚双砲・R11',3,310,330,140,78,155,130,0,'L','R','aoe'],
-  ['対空戦車・R12',3,360,360,150,82,125,135,0,'L','R','aoe'],
-  ['狙撃逆脚・R13',3,290,390,130,90,180,138,0,'L','R','none'],
-  ['ホバー重装・R14',4,420,270,220,62,165,132,0,'L','R','siege'],
-  ['多脚砲撃・R15',3,370,310,180,76,145,135,0,'L','R','aoe'],
-  ['索敵トラック・R16',2,320,240,120,76,150,122,0,'L','R','heal'],
-  ['多連装戦車・R17',4,390,410,150,88,120,148,0,'L','R','aoe'],
-  ['高高度電子・R18',3,310,320,120,86,160,130,0,'L','R','none'],
-  ['深海強襲・R19',3,380,180,310,46,170,136,1,'L','R','siege'],
-  ['4脚工兵・R20',3,400,160,240,48,135,128,0,'L','R','heal'],
-  ['4脚重砲・SR21',4,440,430,220,84,185,175,0,'L','SR','aoe'],
-  ['紫電強襲・SR22',4,420,280,390,56,225,180,1,'L','SR','summon'],
-  ['装軌要塞・SSR23',6,620,510,290,90,145,220,0,'L','SSR','aoe'],
-  ['紅蓮4脚・SSR24',6,580,470,340,84,195,225,0,'L','SSR','siege'],
-  ['虹輝多脚・UR25',8,860,620,500,92,240,285,0,'L','UR','summon']
+  ['4脚偵察',1,210,230,80,74,140,85,0,'L','C','none'],
+  ['装軌狙撃',2,250,320,90,88,105,95,0,'L','C','none'],
+  ['逆脚強襲',1,230,110,240,30,175,90,1,'L','C','none'],
+  ['ホバー迎撃',2,300,190,170,48,165,92,0,'L','C','none'],
+  ['多脚重盾',2,380,100,160,32,95,88,1,'L','C','none'],
+  ['装軌工兵',1,270,130,140,44,120,85,0,'L','C','heal'],
+  ['重砲戦車',3,340,370,120,86,98,110,0,'L','C','aoe'],
+  ['3脚電子',1,220,250,90,82,135,92,0,'L','C','none'],
+  ['水陸ソリ',2,310,140,210,42,150,90,1,'L','C','none'],
+  ['4脚重機',2,350,110,190,34,110,88,1,'L','C','heal'],
+  ['4脚双砲',3,310,330,140,78,155,130,0,'L','R','aoe'],
+  ['対空戦車',3,360,360,150,82,125,135,0,'L','R','aoe'],
+  ['狙撃逆脚',3,290,390,130,90,180,138,0,'L','R','none'],
+  ['ホバー重装',4,420,270,220,62,165,132,0,'L','R','siege'],
+  ['多脚砲撃',3,370,310,180,76,145,135,0,'L','R','aoe'],
+  ['索敵トラック',2,320,240,120,76,150,122,0,'L','R','heal'],
+  ['多連装戦車',4,390,410,150,88,120,148,0,'L','R','aoe'],
+  ['高高度電子',3,310,320,120,86,160,130,0,'L','R','none'],
+  ['深海強襲',3,380,180,310,46,170,136,1,'L','R','siege'],
+  ['4脚工兵',3,400,160,240,48,135,128,0,'L','R','heal'],
+  ['4脚重砲',4,440,430,220,84,185,175,0,'L','SR','aoe'],
+  ['紫電強襲',4,420,280,390,56,225,180,1,'L','SR','summon'],
+  ['装軌要塞',6,620,510,290,90,145,220,0,'L','SSR','aoe'],
+  ['紅蓮4脚',6,580,470,340,84,195,225,0,'L','SSR','siege'],
+  ['虹輝多脚',8,860,620,500,92,240,285,0,'L','UR','summon']
 ];
 const MS_SKILL_TEXT={none:'Lv25: 基礎安定',aoe:'Lv25: 攻撃が範囲化',summon:'Lv25: 出撃時 殲滅機召喚',heal:'Lv25: 周辺味方MS定期回復',siege:'Lv25: 拠点ダメージ+30%'};
 const BASE_UNIT_RADIUS=16.5*UNIT_SCALE;
@@ -348,7 +350,7 @@ function canGuardTarget(defender,targetPos){
 
 const PL_BASE=['制圧','殲滅','防衛'].flatMap(role=>[['遠',2,110,95,45,45],['近',2,135,45,105,45],['機',1,90,65,70,125],['耐',2,220,55,55,40]].map(([n,...v])=>[n,role,...v]));
 const PL=PL_BASE.map((row,idx)=>[...row,['l_boost','redeploy_half','cost_regen','sp_boost'][idx%4]]);
-const PL_SKILL_TEXT={l_boost:'Lv30: L搭乗時 最終ステ+10%',redeploy_half:'Lv30: 再出撃時間 半減',cost_regen:'Lv30: コスト回復+12%',sp_boost:'Lv30: 必殺威力+15%'};
+const PL_SKILL_TEXT={l_boost:'Lv30: 最終ステ+10%',redeploy_half:'Lv30: 再出撃時間 半減',cost_regen:'Lv30: コスト回復+12%',sp_boost:'Lv30: 必殺威力+15%'};
 
 const MS_FILES=MS.map((_,i)=>`01-MS-${String(i+1).padStart(3,'0')}[${MS[i][10]}]`);
 const PL_FILES=PL.map((_,i)=>`PL-${String(i+1).padStart(2,'0')}`);
@@ -361,7 +363,7 @@ const artImg=(j,n)=>{
   const fb='art/'+encodeURIComponent(f)+artFallbackExt(j);
   return '<img alt="" src="'+src+'" data-fb="'+fb+'" onload="this.classList.add(\'ok\')" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=\'\'}else{this.remove()}">';
 };
-const artLabel=(j,n)=>j?(PL[n][1][0]+'・'+PL[n][0]):MS[n][0].split('・')[0];
+const artLabel=(j,n)=>j?(PL[n][1][0]+'・'+PL[n][0]):MS[n][0];
 
 const headCache={};
 function getUnitHead(msIndex){
@@ -730,14 +732,21 @@ function editor(){
   try{
     $('err').textContent='';renderAccountAndSlots();ensureTacticBox();
     const box=$('deck'),roleCol={'殲滅':'var(--c1)','制圧':'var(--c2)','防衛':'var(--c3)'},ownedSet=new Set(currentAccount.msOwned||[]);
-    const msOpts=(sel)=>MS.map((x,n)=>{const info=currentAccount.msMat?.[n]||{mat:0,tune:MIN_TUNE};const own=ownedSet.has(n);return'<option value="'+n+'"'+(n===sel?' selected':'')+(own?'':' disabled')+'>['+(x[10]||'C')+'] '+x[0]+' [L] [Lv.'+Math.max(MIN_TUNE,info.tune)+']'+(own?'':' (未所持)')+'</option>'}).join('');
+    const msOpts=(sel)=>MS.map((x,n)=>{
+      const info=currentAccount.msMat?.[n]||{mat:0,tune:MIN_TUNE};
+      const own=ownedSet.has(n);
+      const code='01-'+String(n+1).padStart(3,'0')+'['+(x[10]||'C')+']';
+      const lv=Math.max(MIN_TUNE,info.tune);
+      return'<option value="'+n+'"'+(n===sel?' selected':'')+(own?'':' disabled')+'>'+code+x[0]+'[Lv.'+lv+']'+(own?'':' (未所持)')+'</option>';
+    }).join('');
     const plOpts=(sel)=>PL.map((x,n)=>{const lv=currentAccount.plProg?.[n]?.lv||1;return'<option value="'+n+'"'+(n===sel?' selected':'')+'>'+x[1]+'・'+x[0]+' (Lv.'+lv+')</option>'}).join('');
     const tabs='<div class="tabs">'+deck.map((d,k)=>'<button type="button" data-s="'+k+'" class="'+(k===pick?'on':'')+'" style="--role:'+roleCol[PL[d[1]][1]]+'"><span class="thumb">'+artLabel(0,d[0])+artImg(0,d[0])+'</span><span class="thumb">'+artLabel(1,d[1])+artImg(1,d[1])+'</span><small>'+PL[d[1]][1]+' '+price(d)+'</small></button>').join('')+'</div>';
 
     const d=deck[pick],a=MS[d[0]],b=PL[d[1]],T=stats(d,true),mb=getMsBonus(d[0],true),pb=getPlBonus(d[1],true),rar=a[10]||'C';
+    const msCost=a[1],plCost=b[2],totalCost=msCost+plCost;
     const bar5=(msBase,plBase,msTuneAdd,plLvAdd,pLvAdd,max,hue,sat)=>{
       const pct=v=>Math.max(0,Math.min(100,v/max*100));
-      return'<div class="stack-bar"><span style="width:'+pct(msBase)+'%;background:hsl('+hue+' '+sat+'% 38%)"></span><span style="width:'+pct(plBase)+'%;background:hsl('+hue+' '+sat+'% 50%)"></span><span style="width:'+pct(msTuneAdd)+'%;background:hsl('+hue+' '+sat+'% 62%)"></span><span style="width:'+pct(plLvAdd)+'%;background:hsl('+hue+' '+sat+'% 74%)"></span><span style="width:'+pct(pLvAdd)+'%;background:hsl('+hue+' '+sat+'% 86%)"></span></div>';
+      return'<div class="stack-bar"><span style="width:'+pct(msBase)+'%;background:hsl('+hue+' '+sat+'% 36%)"></span><span style="width:'+pct(plBase)+'%;background:hsl('+hue+' '+sat+'% 46%)"></span><span style="width:'+pct(msTuneAdd)+'%;background:hsl('+hue+' '+sat+'% 57%)"></span><span style="width:'+pct(plLvAdd)+'%;background:hsl('+hue+' '+sat+'% 68%)"></span><span style="width:'+pct(pLvAdd)+'%;background:hsl('+hue+' '+sat+'% 79%)"></span></div>';
     };
     const statRow=(lbl,msB,plB,msA,plA,pA,max,hue,sat)=>`
       <div class="ab-stat-row">
@@ -750,9 +759,10 @@ function editor(){
       <div class="ab-sheet" style="--role:${roleCol[b[1]]}">
         <div class="ab-top">
           <div class="ab-arts">
-            <div class="ab-art-box"><span class="ab-cost-badge">C${price(d)}</span>${artLabel(0,d[0])}${artImg(0,d[0])}</div>
+            <div class="ab-art-box">${artLabel(0,d[0])}${artImg(0,d[0])}</div>
             <div class="ab-art-box">${artLabel(1,d[1])}${artImg(1,d[1])}</div>
-            <div class="ab-role-badge">${b[1]} / L</div>
+            <div class="ab-cost-sub">${totalCost}（${msCost}+${plCost}）</div>
+            <div class="ab-role-badge">${b[1]}</div>
           </div>
           <div class="ab-right">
             <div class="ab-select-row">
@@ -764,10 +774,10 @@ function editor(){
               <span class="ab-lv-pill">Lv.${pb.lv}</span>
             </div>
             <div class="ab-stat-table">
-              ${statRow('機動',a[6],b[6],mb.spd,pb.spd,mb.pSpd,500,186,68)}
-              ${statRow('遠攻',a[3],b[4],mb.far,pb.far,mb.pFar,1200,172,58)}
-              ${statRow('近攻',a[4],b[5],mb.near,pb.near,mb.pNear,1200,220,90)}
-              ${statRow('HP',a[2],b[3],mb.hp,pb.hp,mb.pHp,1800,302,72)}
+              ${statRow('機動',a[6],b[6],mb.spd,pb.spd,mb.pSpd,500,215,82)}
+              ${statRow('遠攻',a[3],b[4],mb.far,pb.far,mb.pFar,1200,142,68)}
+              ${statRow('近攻',a[4],b[5],mb.near,pb.near,mb.pNear,1200,142,68)}
+              ${statRow('HP',a[2],b[3],mb.hp,pb.hp,mb.pHp,1800,335,84)}
             </div>
           </div>
         </div>
@@ -811,7 +821,7 @@ function renderGacha(){
   $('gacha-summary').textContent=`${currentUser}：${acc.gold}G ／ ${acc.silver}S ／ 解放MS ${acc.msOwned.length}/${MS.length}`;
   const dropsHtml=lastGachaDrops.length?'<div class="gacha-drops">'+lastGachaDrops.map(d=>{const rar=MS[d.msId][10]||'C';const tier=d.matGain>=64?'tier-64':d.matGain>=32?'tier-32':d.matGain>=16?'tier-16':'';const label=d.matGain<0?`強化-${Math.abs(d.matGain)}材`:`${d.isNew?'【新規】':''}+${d.matGain}材`;return`<div class="gacha-drop-outer ${tier}"><div class="gacha-drop-chip"><span class="gacha-drop-thumb">${artLabel(0,d.msId)}${artImg(0,d.msId)}</span><span><span class="rar-badge rar-${rar}">${rar}</span> ${escapeHtml(MS[d.msId][0])} ${label}</span></div></div>`}).join('')+'</div>':'';
   $('gacha-result').innerHTML=`<div>${escapeHtml(lastGachaMessage)}</div>${dropsHtml}`;
-  $('ms-inv-list').innerHTML=MS.map((m,i)=>{const rar=m[10]||'C';const own=owned.has(i),info=acc.msMat[i]||{mat:0,tune:MIN_TUNE};const tune=Math.max(MIN_TUNE,info.tune);const mCost=tuneMatCost(tune),sCost=tuneSilverCost(tune),canTune=own&&tune<MAX_TUNE&&info.mat>=mCost&&acc.silver>=sCost;return`<div class="ms-inv-card rarity-${rar} ${own?'':'locked'}"><div class="ms-inv-thumb">${escapeHtml(m[0])}${artImg(0,i)}</div><b><span class="rar-badge rar-${rar}">${rar}</span> ${escapeHtml(m[0])} (L)</b><div>${own?'所持済':'未所持'} / Lv.${tune} / 材${info.mat}</div><button type="button" class="g-tune-btn" data-tune="${i}" ${canTune?'':'disabled'}>${tune>=MAX_TUNE?'MAX Lv.100':`強化(${mCost}材/${sCost}S)`}</button></div>`}).join('');
+  $('ms-inv-list').innerHTML=MS.map((m,i)=>{const rar=m[10]||'C';const own=owned.has(i),info=acc.msMat[i]||{mat:0,tune:MIN_TUNE};const tune=Math.max(MIN_TUNE,info.tune);const mCost=tuneMatCost(tune),sCost=tuneSilverCost(tune),canTune=own&&tune<MAX_TUNE&&info.mat>=mCost&&acc.silver>=sCost;return`<div class="ms-inv-card rarity-${rar} ${own?'':'locked'}"><div class="ms-inv-thumb">${escapeHtml(m[0])}${artImg(0,i)}</div><b><span class="rar-badge rar-${rar}">${rar}</span> ${escapeHtml(m[0])}</b><div>${own?'所持済':'未所持'} / Lv.${tune} / 材${info.mat}</div><button type="button" class="g-tune-btn" data-tune="${i}" ${canTune?'':'disabled'}>${tune>=MAX_TUNE?'MAX Lv.100':`強化(${mCost}材/${sCost}S)`}</button></div>`}).join('');
 }
 $('open-gacha').onclick=()=>{renderGacha();$('gacha-modal').classList.add('open')};$('close-gacha').onclick=()=>$('gacha-modal').classList.remove('open');$('gacha-modal').onclick=e=>{if(e.target===$('gacha-modal'))$('gacha-modal').classList.remove('open')};$('ms-inv-list').onclick=e=>{const b=e.target.closest('[data-tune]');if(b)tuneMsFromGacha(+b.getAttribute('data-tune'))};$('pull-1').onclick=()=>pullMsGacha(1);$('pull-10').onclick=()=>pullMsGacha(10);
 $('mode-random').onclick=()=>{gameMode='random';renderAccountAndSlots()};$('mode-story').onclick=()=>{gameMode='story';renderAccountAndSlots()};$('story-stage').onchange=e=>{storyStageIdx=+e.target.value;renderAccountAndSlots()};
