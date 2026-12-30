@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.68-art25-sync
+  Version: v0.9.69-webp-art
   Updated: 2026-12-30
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.68)</title>
+<title>星界戦線 5対5 (v0.9.69)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -177,7 +177,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
     <select id="story-stage" aria-label="ストーリーステージ" style="width:100%;display:none"></select>
     <div class="lv-sub" id="mode-desc"></div>
   </div>
-  <details><summary>遊び方</summary><p id="msg">01-MS-001[C]〜025[UR]対応。開始前3秒カウントダウン中に予約可能。残り時間タップでAUTO→3倍速。全機Lサイズ・出撃0.25倍スロー・無敵中2倍→縮小。</p></details>
+  <details><summary>遊び方</summary><p id="msg">01-MS-001[C].webp〜025[UR].webp対応。開始前3秒カウントダウン中に予約可能。残り時間タップでAUTO→3倍速。全機Lサイズ・出撃0.25倍スロー・無敵中2倍→縮小。</p></details>
   <div class="meta-row"><b id="total"></b><div class="meta-btns"><button type="button" id="open-gacha">MSガチャ・強化</button><button type="button" id="open-hist">戦績・相手デッキ</button></div></div>
   <div class="slot-bar"><div class="slot-tabs" id="slot-tabs"></div><input id="slot-name" type="text" maxlength="16" placeholder="デッキ名（最大16文字）"><button type="button" id="slot-save">保存</button><button type="button" class="sub" id="slot-reset">初期化</button></div>
   <div id="deck"></div>
@@ -257,7 +257,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.68-art25-sync';
+const APP_VERSION = 'v0.9.69-webp-art';
 const APP_UPDATED = '2026-12-30';
 const MATCH_TIME_SEC = 180;
 const COUNTDOWN_SEC = 3;
@@ -274,7 +274,6 @@ window.addEventListener('error',e=>{
 
 const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
 
-// 01-MS-001[C] 〜 01-MS-025[UR]（全25機・イラスト対応）
 const MS=[
   ['4脚偵察・C01',1,210,230,80,74,140,85,0,'L','C','none'],
   ['装軌狙撃・C02',2,250,320,90,88,105,95,0,'L','C','none'],
@@ -354,7 +353,14 @@ const PL_SKILL_TEXT={l_boost:'Lv30: L搭乗時 最終ステ+10%',redeploy_half:'
 const MS_FILES=MS.map((_,i)=>`01-MS-${String(i+1).padStart(3,'0')}[${MS[i][10]}]`);
 const PL_FILES=PL.map((_,i)=>`PL-${String(i+1).padStart(2,'0')}`);
 const ART=[MS_FILES,PL_FILES];
-const artImg=(j,n)=>{const f=ART[j]&&ART[j][n];return f?'<img alt="" src="art/'+encodeURIComponent(f)+'.png" onload="this.classList.add(\'ok\')" onerror="this.remove()">':''};
+const artExt=j=>j===0?'.webp':'.png';
+const artFallbackExt=j=>j===0?'.png':'.webp';
+const artImg=(j,n)=>{
+  const f=ART[j]&&ART[j][n];if(!f)return '';
+  const src='art/'+encodeURIComponent(f)+artExt(j);
+  const fb='art/'+encodeURIComponent(f)+artFallbackExt(j);
+  return '<img alt="" src="'+src+'" data-fb="'+fb+'" onload="this.classList.add(\'ok\')" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=\'\'}else{this.remove()}">';
+};
 const artLabel=(j,n)=>j?(PL[n][1][0]+'・'+PL[n][0]):MS[n][0].split('・')[0];
 
 const headCache={};
@@ -363,8 +369,10 @@ function getUnitHead(msIndex){
   const f=ART[0]&&ART[0][msIndex];if(!f) return null;
   const entry={ready:false,canvas:document.createElement('canvas')};entry.canvas.width=64;entry.canvas.height=64;headCache[msIndex]=entry;
   const img=new Image();
+  let triedFallback=false;
   img.onload=()=>{const hg=entry.canvas.getContext('2d'),w=img.width,h=img.height,cropSize=Math.min(w*.36,h*.22);hg.clearRect(0,0,64,64);hg.beginPath();hg.arc(32,32,31,0,Math.PI*2);hg.clip();hg.drawImage(img,w*.5-cropSize*.5,h*.13,cropSize,cropSize,0,0,64,64);entry.ready=true};
-  img.src='art/'+encodeURIComponent(f)+'.png';
+  img.onerror=()=>{if(!triedFallback){triedFallback=true;img.src='art/'+encodeURIComponent(f)+artFallbackExt(0)}};
+  img.src='art/'+encodeURIComponent(f)+artExt(0);
   return null;
 }
 for(let i=0;i<MS.length;i++) getUnitHead(i);
