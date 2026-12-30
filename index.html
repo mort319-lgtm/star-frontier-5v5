@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
   星界戦線 5対5 (Star Frontier 5v5)
-  Version: v0.9.72-hist-fix-secret
+  Version: v0.9.74-secret-timed
   Updated: 2026-12-30
 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>星界戦線 5対5 (v0.9.72)</title>
+<title>星界戦線 5対5 (v0.9.74)</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 :root{
@@ -258,7 +258,7 @@ button.big{font:700 15px system-ui;padding:10px;margin:4px;border-radius:6px;bor
 </div>
 
 <script>
-const APP_VERSION = 'v0.9.72-hist-fix-secret';
+const APP_VERSION = 'v0.9.74-secret-timed';
 const APP_UPDATED = '2026-12-30';
 const SHEET_MS_CSV_URL = '';
 
@@ -460,7 +460,7 @@ function normalizeAccount(acc){
   const msOwned=normalizeMsOwned(base.msOwned,slots),msMat=normalizeMsMat(base.msMat);
   const gold=Number.isInteger(base.gold)?Math.max(0,base.gold):(Number.isInteger(base.medals)?Math.max(0,base.medals):3);
   const pin=(typeof base.pin==='string'&&/^\d{4}$/.test(base.pin))?base.pin:'';
-  return{pin,createdAt:typeof base.createdAt==='string'?base.createdAt:'',activeSlot,slots,matches:Array.isArray(base.matches)?base.matches:[],deck:cloneDeck(slots[activeSlot].deck),playerLv:Math.max(1,Math.min(MAX_LV,Number.isInteger(base.playerLv)?base.playerLv:1)),playerExp:Math.max(0,Number.isFinite(base.playerExp)?base.playerExp:0),storyCleared:Math.max(0,Math.min(STORY_STAGES.length,Number.isInteger(base.storyCleared)?base.storyCleared:0)),gold,silver:Math.max(0,Number.isInteger(base.silver)?base.silver:120),msOwned,msMat,plProg:normalizePlProgMap(base.plProg),secretClaimed:!!base.secretClaimed};
+  return{pin,createdAt:typeof base.createdAt==='string'?base.createdAt:'',activeSlot,slots,matches:Array.isArray(base.matches)?base.matches:[],deck:cloneDeck(slots[activeSlot].deck),playerLv:Math.max(1,Math.min(MAX_LV,Number.isInteger(base.playerLv)?base.playerLv:1)),playerExp:Math.max(0,Number.isFinite(base.playerExp)?base.playerExp:0),storyCleared:Math.max(0,Math.min(STORY_STAGES.length,Number.isInteger(base.storyCleared)?base.storyCleared:0)),gold,silver:Math.max(0,Number.isInteger(base.silver)?base.silver:120),msOwned,msMat,plProg:normalizePlProgMap(base.plProg)};
 }
 function loadAccounts(){try{const raw=JSON.parse(localStorage.getItem(ACCT_KEY))||{};const out={};for(const k of Object.keys(raw))out[k]=normalizeAccount(raw[k]);return out}catch{return{}}}
 function saveAccounts(obj){try{localStorage.setItem(ACCT_KEY,JSON.stringify(obj))}catch{}}
@@ -610,10 +610,8 @@ $('how-to-summary').addEventListener('click',()=>{
   if(howToTapCount>=10){
     howToTapCount=0;
     const accts=loadAccounts(),acc=normalizeAccount(accts[currentUser]);
-    if(acc.secretClaimed){alert('このアカウントでは裏ボーナスを受け取り済みです。');return}
     acc.gold+=30000;
     acc.silver+=1000000;
-    acc.secretClaimed=true;
     accts[currentUser]=acc;saveAccounts(accts);
     currentAccount=acc;
     editor();
